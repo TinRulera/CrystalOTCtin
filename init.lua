@@ -135,11 +135,14 @@ g_modules.autoLoadModules(99)
 g_modules.ensureModuleLoaded('corelib')
 -- corelib defines the Lua settings helpers (getBoolean).
 -- Keep startup compatible with older executables and malformed preferences.
-if g_gameConfig.setHdSprites and g_settings then
+if g_gameConfig.setHdSprites then
     local ok, err = pcall(function()
-        if g_settings:exists('hdSprites') then
-            g_gameConfig.setHdSprites(g_settings.getBoolean('hdSprites'))
+        local settings = g_configs.getSettings()
+        if settings and settings:exists('hdSprites') then
+            local value = settings:getValue('hdSprites')
+            g_gameConfig.setHdSprites(value == 'true' or value == '1')
         end
+        g_logger.info('HD sprites active: ' .. tostring(g_gameConfig.isHdSprites()))
     end)
     if not ok then
         g_logger.warning("Unable to restore HD sprite preference: " .. tostring(err))
