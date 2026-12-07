@@ -566,9 +566,26 @@ endif()
 
 add_library(otclient_core STATIC ${SOURCE_FILES})
 
-# Optional upstream xBRZ source. Keep third-party licensing separate and explicit.
-set(OTCLIENT_XBRZ_SOURCE_DIR "" CACHE PATH "Directory containing upstream xbrz.cpp and xbrz.h (1.8)")
-if(OTCLIENT_XBRZ_SOURCE_DIR)
+# Native xBRZ 1.8, pinned to the official release archive.
+option(OTCLIENT_ENABLE_XBRZ "Build with native xBRZ (GPLv3; review distribution terms)" ON)
+set(OTCLIENT_XBRZ_SOURCE_DIR "" CACHE PATH "Optional local upstream xBRZ 1.8 source directory")
+if(OTCLIENT_ENABLE_XBRZ)
+  if(NOT OTCLIENT_XBRZ_SOURCE_DIR)
+    include(FetchContent)
+    FetchContent_Declare(otc_xbrz
+      URL "https://downloads.sourceforge.net/project/xbrz/xBRZ/xBRZ_1.8.zip"
+      URL_HASH SHA256=e4e2513801c7097fe9a391b481a48b1890f80e696549d8cf27884bd223a4cba9
+      TLS_VERIFY TRUE
+    )
+    FetchContent_MakeAvailable(otc_xbrz)
+    file(GLOB_RECURSE _xbrz_sources "${otc_xbrz_SOURCE_DIR}/xbrz.cpp")
+    list(LENGTH _xbrz_sources _xbrz_count)
+    if(NOT _xbrz_count EQUAL 1)
+      message(FATAL_ERROR "Expected exactly one xbrz.cpp in the official archive")
+    endif()
+    list(GET _xbrz_sources 0 _xbrz_source)
+    get_filename_component(OTCLIENT_XBRZ_SOURCE_DIR "${_xbrz_source}" DIRECTORY)
+  endif()
   if(NOT EXISTS "${OTCLIENT_XBRZ_SOURCE_DIR}/xbrz.cpp" OR NOT EXISTS "${OTCLIENT_XBRZ_SOURCE_DIR}/xbrz.h")
     message(FATAL_ERROR "OTCLIENT_XBRZ_SOURCE_DIR must contain xbrz.cpp and xbrz.h")
   endif()
@@ -578,7 +595,7 @@ if(OTCLIENT_XBRZ_SOURCE_DIR)
   target_compile_definitions(otclient_core PUBLIC OTC_USE_XBRZ=1)
   message(STATUS "HD sprites: native xBRZ 2x")
 else()
-  message(STATUS "HD sprites: Scale2x fallback (xBRZ source not configured)")
+  message(STATUS "HD sprites: Scale2x fallback (xBRZ explicitly disabled)")
 endif()
 
 
