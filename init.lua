@@ -127,6 +127,10 @@ g_resources.searchAndAddPackages('/', '.otpkg', true)
 
 -- load settings
 g_configs.loadSettings('/config.otml')
+-- Settings are loaded after native GameConfig initialization, before assets/modules.
+if g_settings:exists('hdSprites') then
+    g_gameConfig.setHdSprites(g_settings.getBoolean('hdSprites'))
+end
 
 g_modules.discoverModules()
 
