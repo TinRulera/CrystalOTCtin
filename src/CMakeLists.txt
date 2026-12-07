@@ -566,6 +566,22 @@ endif()
 
 add_library(otclient_core STATIC ${SOURCE_FILES})
 
+# Optional upstream xBRZ source. Keep third-party licensing separate and explicit.
+set(OTCLIENT_XBRZ_SOURCE_DIR "" CACHE PATH "Directory containing upstream xbrz.cpp and xbrz.h (1.8)")
+if(OTCLIENT_XBRZ_SOURCE_DIR)
+  if(NOT EXISTS "${OTCLIENT_XBRZ_SOURCE_DIR}/xbrz.cpp" OR NOT EXISTS "${OTCLIENT_XBRZ_SOURCE_DIR}/xbrz.h")
+    message(FATAL_ERROR "OTCLIENT_XBRZ_SOURCE_DIR must contain xbrz.cpp and xbrz.h")
+  endif()
+  add_library(otclient_xbrz STATIC "${OTCLIENT_XBRZ_SOURCE_DIR}/xbrz.cpp")
+  target_include_directories(otclient_xbrz PUBLIC "${OTCLIENT_XBRZ_SOURCE_DIR}")
+  target_link_libraries(otclient_core PUBLIC otclient_xbrz)
+  target_compile_definitions(otclient_core PUBLIC OTC_USE_XBRZ=1)
+  message(STATUS "HD sprites: native xBRZ 2x")
+else()
+  message(STATUS "HD sprites: Scale2x fallback (xBRZ source not configured)")
+endif()
+
+
 target_link_libraries(otclient_core PRIVATE unofficial::inih::inireader)
 if(OTCLIENT_RMLUI)
   target_link_libraries(otclient_core PUBLIC RmlUi::RmlUi)
