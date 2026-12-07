@@ -23,6 +23,7 @@
 #include "gameconfig.h"
 
 #include "framework/core/configmanager.h"
+#include "framework/core/config.h"
 #include <sstream>
 #include <string>
 #include <vector>
@@ -53,6 +54,11 @@ void GameConfig::init()
         }
     } catch (const std::exception& e) {
         g_logger.error("Failed to read config otml '{}': {}'", fileName, e.what());
+    }
+
+    if (const auto settings = g_configs.getSettings(); settings && settings->exists("hdSprites")) {
+        const auto value = settings->getValue("hdSprites");
+        m_hdSprites = value == "true" || value == "1";
     }
 
     // Override from config.ini
