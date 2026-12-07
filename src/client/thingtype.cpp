@@ -33,6 +33,7 @@
 #include "framework/core/filestream.h"
 #include "framework/graphics/drawpoolmanager.h"
 #include "framework/graphics/image.h"
+#include "framework/graphics/graphics.h"
 #include "framework/otml/otmlnode.h"
 #include <framework/core/graphicalapplication.h>
 
@@ -821,7 +822,7 @@ void ThingType::draw(const Point& dest, const int layer, const int xPattern, con
 
     const auto& textureOffset = textureData.pos[frameIndex].offsets;
     const auto& logicalRect = textureData.pos[frameIndex].rects;
-    const bool hd = g_game.isUsingProtobuf() && g_gameConfig.getSpriteSize() == 32 && g_gameConfig.isHdSprites() && !(animationFrameId == 0 && !m_customImage.empty());
+    const bool hd = textureData.pixelScale == 2;
     const Rect textureRect(hd ? logicalRect.topLeft() * 2 : logicalRect.topLeft(), hd ? logicalRect.size() * 2 : logicalRect.size());
 
     const Rect screenRect(dest + (textureOffset - m_displacement - (m_size.toPoint() - Point(1)) * g_gameConfig.getSpriteSize()) * g_drawPool.getScaleFactor(), logicalRect.size() * g_drawPool.getScaleFactor());
@@ -1024,7 +1025,11 @@ void ThingType::loadTexture(const int animationPhase)
     // and the overriding requirement is "the client must look the same". So it stays as it was.
     // Keep all crop metadata in logical pixels; only the GPU source is doubled.
     ImagePtr uploadImage = fullImage;
-    if (protobufSupported && !useCustomImage && g_gameConfig.getSpriteSize() == 32 && g_gameConfig.isHdSprites()) {
+    const int maxTextureSize = g_graphics.getMaxTextureSize();
+    textureData.pixelScale = 1;
+    if (protobufSupported && !useCustomImage && g_gameConfig.getSpriteSize() == 32 && g_gameConfig.isHdSprites() &&
+        maxTextureSize > 0 && fullImage->getWidth() <= maxTextureSize / 2 && fullImage->getHeight() <= maxTextureSize / 2) {
+        textureData.pixelScale = 2;
         uploadImage = std::make_shared<Image>(fullImage->getSize() * 2);
         uploadImage->setTransparentPixel(fullImage->hasTransparentPixel());
         // Scale frames independently so adjacent atlas entries cannot bleed.
@@ -1034,7 +1039,10 @@ void ThingType::loadTexture(const int animationPhase)
             for (int y = 0; y < rect.height(); ++y)
                 for (int x = 0; x < rect.width(); ++x)
                     frame->setPixel(x, y, fullImage->getPixel(rect.left() + x, rect.top() + y));
-            uploadImage->blit(rect.topLeft() * 2, spriteupscale::scale2x(frame));
+            const auto scaled = spriteupscale::scale2x(frame);
+            if (scaled->hasTransparentPixel())
+                uploadImage->setTransparentPixel(true);
+            uploadImage->blit(rect.topLeft() * 2, scaled);
         }
     }
     textureData.source = std::make_shared<Texture>(uploadImage, false, false);
