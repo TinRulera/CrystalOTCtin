@@ -28,6 +28,7 @@
 #include "lightview.h"
 #include "spriteappearances.h"
 #include "spritemanager.h"
+#include "spriteupscale.h"
 #include "framework/core/asyncdispatcher.h"
 #include "framework/core/filestream.h"
 #include "framework/graphics/drawpoolmanager.h"
@@ -819,9 +820,11 @@ void ThingType::draw(const Point& dest, const int layer, const int xPattern, con
     }
 
     const auto& textureOffset = textureData.pos[frameIndex].offsets;
-    const auto& textureRect = textureData.pos[frameIndex].rects;
+    const auto& logicalRect = textureData.pos[frameIndex].rects;
+    const bool hd = g_game.isUsingProtobuf() && g_gameConfig.getSpriteSize() == 32 && g_gameConfig.isHdSprites() && !(animationFrameId == 0 && !m_customImage.empty());
+    const Rect textureRect(hd ? logicalRect.topLeft() * 2 : logicalRect.topLeft(), hd ? logicalRect.size() * 2 : logicalRect.size());
 
-    const Rect screenRect(dest + (textureOffset - m_displacement - (m_size.toPoint() - Point(1)) * g_gameConfig.getSpriteSize()) * g_drawPool.getScaleFactor(), textureRect.size() * g_drawPool.getScaleFactor());
+    const Rect screenRect(dest + (textureOffset - m_displacement - (m_size.toPoint() - Point(1)) * g_gameConfig.getSpriteSize()) * g_drawPool.getScaleFactor(), logicalRect.size() * g_drawPool.getScaleFactor());
 
     if (drawThings && texture) {
         const auto& newColor = m_opacity < 1.0f ? Color(color, m_opacity) : color;
@@ -1019,7 +1022,22 @@ void ThingType::loadTexture(const int animationPhase)
     //     calls addTexture() again - such a texture draws from the source for the rest of its life.
     // Each of these four points alone is enough for graphics to vanish once the source is freed,
     // and the overriding requirement is "the client must look the same". So it stays as it was.
-    textureData.source = std::make_shared<Texture>(fullImage, false, false);
+    // Keep all crop metadata in logical pixels; only the GPU source is doubled.
+    ImagePtr uploadImage = fullImage;
+    if (protobufSupported && !useCustomImage && g_gameConfig.getSpriteSize() == 32 && g_gameConfig.isHdSprites()) {
+        uploadImage = std::make_shared<Image>(fullImage->getSize() * 2);
+        uploadImage->setTransparentPixel(fullImage->hasTransparentPixel());
+        // Scale frames independently so adjacent atlas entries cannot bleed.
+        for (const auto& pos : textureData.pos) {
+            const auto& rect = pos.originRects;
+            auto frame = std::make_shared<Image>(rect.size());
+            for (int y = 0; y < rect.height(); ++y)
+                for (int x = 0; x < rect.width(); ++x)
+                    frame->setPixel(x, y, fullImage->getPixel(rect.left() + x, rect.top() + y));
+            uploadImage->blit(rect.topLeft() * 2, spriteupscale::scale2x(frame));
+        }
+    }
+    textureData.source = std::make_shared<Texture>(uploadImage, false, false);
     textureData.source->allowAtlasCache();
 }
 
