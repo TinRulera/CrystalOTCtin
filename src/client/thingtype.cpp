@@ -1035,7 +1035,7 @@ void ThingType::loadTexture(const int animationPhase)
         // Scale frames independently so adjacent atlas entries cannot bleed.
         for (const auto& pos : textureData.pos) {
             const auto& rect = pos.originRects;
-            if (!spriteupscale::scale2xInto(fullImage, uploadImage, rect.left(), rect.top(),
+            if (!spriteupscale::hdScaleInto(fullImage, uploadImage, rect.left(), rect.top(),
                                            rect.width(), rect.height(), rect.left() * 2, rect.top() * 2)) {
                 // Invalid frame metadata must not leave a partially generated HD texture.
                 uploadImage = fullImage;
