@@ -24,3 +24,22 @@ The intended HD mode **refines the same artwork** at 2Ã— source resolution (32â†
 ## Current status
 
 The branch has been isolated for this work and this document records the verified source paths. **HD engine implementation, conversion and runtime testing are not yet completed.** The default branch remains untouched.
+
+
+## Native xBRZ 2x build
+
+Download upstream xBRZ 1.8 from https://sourceforge.net/projects/xbrz/files/xBRZ/ .
+Extract the source directory containing xbrz.cpp, xbrz.h and its companion headers.
+Configure the existing client build with:
+
+    cmake -S . -B build -DOTCLIENT_XBRZ_SOURCE_DIR=/absolute/path/to/xbrz
+
+Keep your usual toolchain and platform options. CMake reports the selected backend.
+Without this option the build uses Scale2x, not xBRZ. Upstream xBRZ is GPL-licensed;
+review its license and any applicable exceptions before distributing a linked client.
+The upstream source is not bundled or downloaded automatically.
+
+In Graphics Options select Sprite Quality > HD (64px), then restart the client.
+The selection is saved immediately, independently of Apply/Cancel.
+Classic remains the default. GPU-size limits can cause individual frames to fall back
+to classic resolution. Build and visual verification remain required.
