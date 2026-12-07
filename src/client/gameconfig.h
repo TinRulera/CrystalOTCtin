@@ -36,6 +36,7 @@ public:
 
     uint8_t getSpriteSize() { return m_spriteSize; }
     bool isHdSprites() const { return m_hdSprites; }
+    void setHdSprites(bool enabled) { m_hdSprites = enabled; }
     uint16_t getLastSupportedVersion() const { return m_lastSupportedVersion; }
     void setLastSupportedVersion(uint16_t version) { m_lastSupportedVersion = version; }
     bool isStabilizeCameraOnWalk() const { return m_stabilizeCameraOnWalk; }
