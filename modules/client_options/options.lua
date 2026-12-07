@@ -618,13 +618,7 @@ local function setupComboBox()
 			enabled = g_settings.getBoolean("hdSprites")
 		end
 		spriteQuality:setCurrentOptionByData(enabled and 2 or 1)
-		function spriteQuality.onOptionChange(comboBox, option)
-			local selected = comboBox:getCurrentOption()
-			if selected then
-				g_settings.set("hdSprites", selected.data == 2)
-				g_settings.save()
-			end
-		end
+
 	end
 	local graphicsEngineCombobox = panels.graphicsPanel:recursiveGetChildById("graphicsEngine")
 	local antialiasingModeCombobox = panels.graphicsPanel:recursiveGetChildById("antialiasingMode")
@@ -2340,22 +2334,27 @@ end
 -- when the settings are confirmed. Nil = the selection has not been touched since the last confirmation.
 pendingRenderBackendFrom = nil
 
-local function commitRenderBackendChange()
+local function commitSpriteQuality()
+	local combo = panels.graphicsPanel:recursiveGetChildById("spriteQuality")
+	local selected = combo and combo:getCurrentOption()
+	if not selected then return false end
+	local enabled = selected.data == 2
+	g_settings.set("hdSprites", enabled)
+	g_settings.save()
+	return enabled ~= g_gameConfig.isHdSprites()
+end
+
+local function commitRenderBackendChange(spriteRestart)
 	local from = pendingRenderBackendFrom
 
 	pendingRenderBackendFrom = nil
 
-	if from == nil then
-		return
-	end
-
 	local to = getOption("graphicsEngine")
-
-	if from == to or not g_configs.setRenderBackend then
-		return
+	local backendChanged = from ~= nil and from ~= to and g_configs.setRenderBackend
+	if backendChanged then
+		g_configs.setRenderBackend(GRAPHICS_ENGINE_BACKENDS[to] or "auto")
 	end
-
-	g_configs.setRenderBackend(GRAPHICS_ENGINE_BACKENDS[to] or "auto")
+	if not backendChanged and not spriteRestart then return end
 
 	local function doRestart()
 		if g_app and g_app.restart then
@@ -2378,7 +2377,7 @@ local function commitRenderBackendChange()
 		end
 
 		messageBox = displayGeneralBox(tr("Restart required"),
-			tr("Changing the graphics engine requires a client restart.\nYou are currently logged in - restart now?"), {
+			tr("Changing graphics settings requires a client restart.\nYou are currently logged in - restart now?"), {
 				{
 					text = tr("Restart"),
 					callback = function()
@@ -2398,7 +2397,7 @@ end
 
 function applyOptions()
 	commitDeferredOptions()
-	commitRenderBackendChange()
+	commitRenderBackendChange(commitSpriteQuality())
 
 	if applyChangedOptions then
 		applyChangedOptions()
@@ -2410,7 +2409,7 @@ end
 
 function okOptions()
 	commitDeferredOptions()
-	commitRenderBackendChange()
+	commitRenderBackendChange(commitSpriteQuality())
 
 	if applyChangedOptions then
 		applyChangedOptions()
@@ -2429,6 +2428,12 @@ function cancelOptions()
 	-- Cancelling: we do not save the backend and do not restart. The list value itself reverts
 	-- together with the rest of the deferred settings.
 	pendingRenderBackendFrom = nil
+	local combo = panels.graphicsPanel:recursiveGetChildById("spriteQuality")
+	if combo then
+		local enabled = g_gameConfig.isHdSprites()
+		if g_settings:exists("hdSprites") then enabled = g_settings.getBoolean("hdSprites") end
+		combo:setCurrentOptionByData(enabled and 2 or 1)
+	end
 
 	revertDeferredOptions()
 
