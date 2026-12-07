@@ -609,6 +609,23 @@ function toggleAdvancedMode(enabled)
 end
 
 local function setupComboBox()
+	local spriteQuality = panels.graphicsPanel:recursiveGetChildById("spriteQuality")
+	if spriteQuality then
+		spriteQuality:addOption(tr("Classic (32px)"), 1)
+		spriteQuality:addOption(tr("HD (64px)"), 2)
+		local enabled = g_gameConfig.isHdSprites()
+		if g_settings:exists("hdSprites") then
+			enabled = g_settings.getBoolean("hdSprites")
+		end
+		spriteQuality:setCurrentOptionByData(enabled and 2 or 1)
+		function spriteQuality.onOptionChange(comboBox, option)
+			local selected = comboBox:getCurrentOption()
+			if selected then
+				g_settings.set("hdSprites", selected.data == 2)
+				g_settings.save()
+			end
+		end
+	end
 	local graphicsEngineCombobox = panels.graphicsPanel:recursiveGetChildById("graphicsEngine")
 	local antialiasingModeCombobox = panels.graphicsPanel:recursiveGetChildById("antialiasingMode")
 	local framesRarityCombobox = panels.interface:recursiveGetChildById("frames")
