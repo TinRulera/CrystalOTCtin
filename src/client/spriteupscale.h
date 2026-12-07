@@ -7,14 +7,14 @@
 // Scale2x reference fallback, not xBRZ. Operates on individual sprites,
 // never across atlas frame boundaries. Exact colors preserve outfit masks.
 namespace spriteupscale {
-inline ImagePtr scale2x(const ImagePtr& source)
+inline bool scale2xInto(const ImagePtr& source, const ImagePtr& result, int sx, int sy, int w, int h, int dx, int dy)
 {
-    if (!source || source->getBpp() != 4 || source->getWidth() <= 0 || source->getHeight() <= 0)
-        return source;
-    const int w = source->getWidth(), h = source->getHeight();
-    auto result = std::make_shared<Image>(Size(w * 2, h * 2));
+    if (!source || !result || source->getBpp() != 4 || result->getBpp() != 4 || w <= 0 || h <= 0 ||
+        sx < 0 || sy < 0 || dx < 0 || dy < 0 || sx + w > source->getWidth() || sy + h > source->getHeight() ||
+        dx + w * 2 > result->getWidth() || dy + h * 2 > result->getHeight())
+        return false;
     const auto pixel = [&](int x, int y) {
-        return source->getPixel(std::clamp(x, 0, w - 1), std::clamp(y, 0, h - 1));
+        return source->getPixel(sx + std::clamp(x, 0, w - 1), sy + std::clamp(y, 0, h - 1));
     };
     const auto equal = [](const uint8_t* a, const uint8_t* b) {
         return (a[3] == 0 && b[3] == 0) || std::memcmp(a, b, 4) == 0;
@@ -32,12 +32,21 @@ inline ImagePtr scale2x(const ImagePtr& source)
                 edge && equal(hpx, f) ? f : e
             };
             for (int i = 0; i < 4; ++i) {
-                result->setPixel(x * 2 + i % 2, y * 2 + i / 2, samples[i]);
+                result->setPixel(dx + x * 2 + i % 2, dy + y * 2 + i / 2, samples[i]);
                 transparent |= samples[i][3] != 255;
             }
         }
     }
-    result->setTransparentPixel(transparent);
+    if (transparent)
+        result->setTransparentPixel(true);
+    return true;
+}
+inline ImagePtr scale2x(const ImagePtr& source)
+{
+    if (!source || source->getWidth() <= 0 || source->getHeight() <= 0 || source->getBpp() != 4)
+        return source;
+    auto result = std::make_shared<Image>(Size(source->getWidth() * 2, source->getHeight() * 2));
+    scale2xInto(source, result, 0, 0, source->getWidth(), source->getHeight(), 0, 0);
     return result;
 }
 }
