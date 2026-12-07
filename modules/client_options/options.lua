@@ -614,8 +614,8 @@ local function setupComboBox()
 		spriteQuality:addOption(tr("Classic (32px)"), 1)
 		spriteQuality:addOption(tr("HD (64px)"), 2)
 		local enabled = g_gameConfig.isHdSprites()
-		if g_settings:exists("hdSprites") then
-			enabled = g_settings.getBoolean("hdSprites")
+		if g_configs.getSettings():exists("hdSprites") then
+			enabled = (g_configs.getSettings():getValue("hdSprites") == "true" or g_configs.getSettings():getValue("hdSprites") == "1")
 		end
 		spriteQuality:setCurrentOptionByData(enabled and 2 or 1)
 
@@ -2339,8 +2339,10 @@ local function commitSpriteQuality()
 	local selected = combo and combo:getCurrentOption()
 	if not selected then return false end
 	local enabled = selected.data == 2
-	g_settings.set("hdSprites", enabled)
-	g_settings.save()
+	local settings = g_configs.getSettings()
+	settings:setValue("hdSprites", enabled and "true" or "false")
+	settings:save()
+	g_logger.info("HD sprites saved: " .. tostring(enabled))
 	return enabled ~= g_gameConfig.isHdSprites()
 end
 
@@ -2431,7 +2433,7 @@ function cancelOptions()
 	local combo = panels.graphicsPanel:recursiveGetChildById("spriteQuality")
 	if combo then
 		local enabled = g_gameConfig.isHdSprites()
-		if g_settings:exists("hdSprites") then enabled = g_settings.getBoolean("hdSprites") end
+		if g_configs.getSettings():exists("hdSprites") then enabled = (g_configs.getSettings():getValue("hdSprites") == "true" or g_configs.getSettings():getValue("hdSprites") == "1") end
 		combo:setCurrentOptionByData(enabled and 2 or 1)
 	end
 
