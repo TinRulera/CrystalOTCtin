@@ -1035,14 +1035,13 @@ void ThingType::loadTexture(const int animationPhase)
         // Scale frames independently so adjacent atlas entries cannot bleed.
         for (const auto& pos : textureData.pos) {
             const auto& rect = pos.originRects;
-            auto frame = std::make_shared<Image>(rect.size());
-            for (int y = 0; y < rect.height(); ++y)
-                for (int x = 0; x < rect.width(); ++x)
-                    frame->setPixel(x, y, fullImage->getPixel(rect.left() + x, rect.top() + y));
-            const auto scaled = spriteupscale::scale2x(frame);
-            if (scaled->hasTransparentPixel())
-                uploadImage->setTransparentPixel(true);
-            uploadImage->blit(rect.topLeft() * 2, scaled);
+            if (!spriteupscale::scale2xInto(fullImage, uploadImage, rect.left(), rect.top(),
+                                           rect.width(), rect.height(), rect.left() * 2, rect.top() * 2)) {
+                // Invalid frame metadata must not leave a partially generated HD texture.
+                uploadImage = fullImage;
+                textureData.pixelScale = 1;
+                break;
+            }
         }
     }
     textureData.source = std::make_shared<Texture>(uploadImage, false, false);
