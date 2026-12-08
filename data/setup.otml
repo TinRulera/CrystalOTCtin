@@ -1,6 +1,7 @@
 game
   sprite-size: 32
   hd-sprites: false
+  hd-sharpness: 100
   last-supported-version: 1523
   draw-typing: false
   typing-icon: /images/game/console/typing
