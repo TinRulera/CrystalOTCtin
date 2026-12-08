@@ -115,8 +115,17 @@ void ThingType::unserializeAppearance(const uint16_t clientId, const ThingCatego
             const int groupPhases = std::max<int>(1, spritesPhases.size());
             m_animationPhases += groupPhases;
 
-            if (const auto& sheet = g_spriteAppearances.getSheetBySpriteId(spriteInfo.sprite_id(0), false)) {
-                m_size = sheet->getSpriteSize() / g_gameConfig.getSpriteSize();
+            // All phases share one frame size. A later group can use smaller sheets.
+            SpriteSheetPtr sheet;
+            for (const int spriteId : spriteInfo.sprite_id()) {
+                if (sheet && spriteId >= sheet->firstId && spriteId <= sheet->lastId)
+                    continue;
+                sheet = g_spriteAppearances.getSheetBySpriteId(spriteId, false);
+                if (sheet) {
+                    const auto size = sheet->getSpriteSize() / g_gameConfig.getSpriteSize();
+                    m_size.setWidth(std::max<int>(m_size.width(), size.width()));
+                    m_size.setHeight(std::max<int>(m_size.height(), size.height()));
+                }
             }
 
             // animations
@@ -941,6 +950,12 @@ void ThingType::loadTexture(const int animationPhase)
                                 return;
                             }
 
+                            const Size frameSize = m_size * g_gameConfig.getSpriteSize();
+                            if (spriteImage->getWidth() > frameSize.width() || spriteImage->getHeight() > frameSize.height()) {
+                                g_logger.error("Sprite {} exceeds the frame size for appearance {}", spriteId, m_id);
+                                return;
+                            }
+
                             // verifies that the first block in the lower right corner is transparent.
                             if (!spriteImage || spriteImage->hasTransparentPixel()) {
                                 fullImage->setTransparentPixel(true);
@@ -1452,13 +1467,13 @@ void ThingType::exportImage(const std::string& fileName)
                     for (int a = 0; a < m_animationPhases; ++a) {
                         if (g_game.isUsingProtobuf()) {
                             const auto sprite = g_sprites.getSpriteImage(m_spritesIndex[getSpriteIndex(-1, -1, l, x, y, z, a)]);
-                            if (sprite) {
-                                const int tile = g_gameConfig.getSpriteSize();
-                                const Point framePos(tile * m_size.width() * (x + m_numPatternX * l),
-                                    tile * m_size.height() * (y + m_numPatternY * a + m_numPatternY * m_animationPhases * z));
-                                image->blit(framePos + Point(tile * m_size.width() - sprite->getWidth(),
-                                    tile * m_size.height() - sprite->getHeight()), sprite);
-                            }
+                            if (!sprite)
+                                throw Exception("cannot export missing sprite for appearance {}", m_id);
+                            const int tile = g_gameConfig.getSpriteSize();
+                            const Point framePos(tile * m_size.width() * (x + m_numPatternX * l),
+                                tile * m_size.height() * (y + m_numPatternY * a + m_numPatternY * m_animationPhases * z));
+                            image->blit(framePos + Point(tile * m_size.width() - sprite->getWidth(),
+                                tile * m_size.height() - sprite->getHeight()), sprite);
                             continue;
                         }
                         for (int w = 0; w < m_size.width(); ++w) {

@@ -122,7 +122,7 @@ bool SpriteAppearances::loadSpriteSheet(const SpriteSheetPtr& sheet) const
     try {
         const auto& path = fmt::format("{}{}", g_spriteAppearances.getPath(), sheet->file);
         if (!g_resources.fileExists(path))
-            return false;
+            throw Exception("sprite sheet file is missing");
 
         const auto& fin = g_resources.openFile(path);
         fin->cache(true);
