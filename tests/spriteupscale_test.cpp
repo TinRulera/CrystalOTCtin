@@ -80,3 +80,15 @@ TEST(SpriteUpscale, SharpnessZeroPreservesPixels)
     EXPECT_GT(image->getPixel(1, 1)[0], bright[0]);
     EXPECT_EQ(image->getPixel(1, 1)[3], 255);
 }
+
+TEST(SpriteUpscale, HD128Frame)
+{
+    auto src = std::make_shared<Image>(Size(32, 32));
+    auto dst = std::make_shared<Image>(Size(128, 128));
+    const uint8_t rgba[] = {80, 120, 160, 255};
+    for (int y = 0; y < 32; ++y)
+        for (int x = 0; x < 32; ++x) src->setPixel(x, y, rgba);
+    ASSERT_TRUE(spriteupscale::hdScale4xInto(src, dst, 0, 0, 32, 32, 0, 0));
+    EXPECT_EQ(std::memcmp(dst->getPixel(64, 64), rgba, 4), 0);
+    EXPECT_FALSE(spriteupscale::hdScale4xInto(src, dst, 0, 0, 32, 32, 1, 0));
+}
