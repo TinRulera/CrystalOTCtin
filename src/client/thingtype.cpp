@@ -1034,8 +1034,8 @@ void ThingType::loadTexture(const int animationPhase)
         uploadImage = std::make_shared<Image>(fullImage->getSize() * 2);
         uploadImage->setTransparentPixel(fullImage->hasTransparentPixel());
         // Scale frames independently so adjacent atlas entries cannot bleed.
-        for (const auto& pos : textureData.pos) {
-            const auto& rect = pos.originRects;
+        for (size_t frame = 0; frame < textureData.pos.size(); ++frame) {
+            const auto& rect = textureData.pos[frame].originRects;
             if (!spriteupscale::hdScaleInto(fullImage, uploadImage, rect.left(), rect.top(),
                                            rect.width(), rect.height(), rect.left() * 2, rect.top() * 2)) {
                 // Invalid frame metadata must not leave a partially generated HD texture.
@@ -1043,6 +1043,12 @@ void ThingType::loadTexture(const int animationPhase)
                 textureData.pixelScale = 1;
                 break;
             }
+            // Outfit recoloring masks must not receive contrast enhancement.
+            const bool outfitMask = m_category == ThingCategoryCreature &&
+                textureLayers > 1 && frame >= static_cast<size_t>(m_numPatternX * m_numPatternY * m_numPatternZ);
+            if (!outfitMask)
+                spriteupscale::remasterFrame(uploadImage, rect.left() * 2, rect.top() * 2,
+                                            rect.width() * 2, rect.height() * 2);
         }
     }
     if (g_gameConfig.isHdSprites()) {
