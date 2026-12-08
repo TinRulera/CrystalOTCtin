@@ -1,3 +1,4 @@
+#include <mutex>
 #include "framework/core/resourcemanager.h"
 #include <atomic>
 /*
@@ -1052,6 +1053,30 @@ void ThingType::loadTexture(const int animationPhase)
                     }
                 }
             }
+            // Content-addressed cache: invalidate automatically when source pixels change.
+            uint64_t hash = 14695981039346656037ULL;
+            for (int y = 0; y < rect.height(); ++y)
+                for (int x = 0; x < rect.width(); ++x) {
+                    const auto p = fullImage->getPixel(rect.left() + x, rect.top() + y);
+                    for (int channel = 0; channel < 4; ++channel)
+                        hash = (hash ^ p[channel]) * 1099511628211ULL;
+                }
+#ifdef OTC_USE_XBRZ
+            constexpr auto backend = "xbrz18";
+#else
+            constexpr auto backend = "scale2x";
+#endif
+            const auto cachePath = fmt::format("/hd-cache/{}-v1-{}-{}-{}-{}-{}.png",
+                backend, static_cast<int>(m_category), frame, rect.width(), rect.height(), hash);
+            if (g_resources.fileExists(cachePath)) {
+                const auto cached = Image::load(cachePath);
+                if (cached && cached->getBpp() == 4 && cached->getWidth() == rect.width() * 2 &&
+                    cached->getHeight() == rect.height() * 2) {
+                    uploadImage->blit(rect.topLeft() * 2, cached);
+                    uploadImage->setTransparentPixel(true);
+                    continue;
+                }
+            }
             if (!spriteupscale::hdScaleInto(fullImage, uploadImage, rect.left(), rect.top(),
                                            rect.width(), rect.height(), rect.left() * 2, rect.top() * 2)) {
                 // Invalid frame metadata must not leave a partially generated HD texture.
@@ -1065,6 +1090,21 @@ void ThingType::loadTexture(const int animationPhase)
             if (!outfitMask)
                 spriteupscale::remasterFrame(uploadImage, rect.left() * 2, rect.top() * 2,
                                             rect.width() * 2, rect.height() * 2);
+            // Cache failures must never prevent gameplay. Serialize filesystem writes.
+            try {
+                static std::mutex cacheWriteMutex;
+                std::scoped_lock lock(cacheWriteMutex);
+                if (!g_resources.fileExists(cachePath)) {
+                    g_resources.makeDir("/hd-cache");
+                    auto cached = std::make_shared<Image>(Size(rect.width() * 2, rect.height() * 2));
+                    for (int y = 0; y < cached->getHeight(); ++y)
+                        for (int x = 0; x < cached->getWidth(); ++x)
+                            cached->setPixel(x, y, uploadImage->getPixel(rect.left() * 2 + x, rect.top() * 2 + y));
+                    cached->savePNG(cachePath);
+                }
+            } catch (const std::exception&) {
+                // Read-only installations can still use the in-memory HD texture.
+            }
         }
     }
     if (g_gameConfig.isHdSprites()) {
