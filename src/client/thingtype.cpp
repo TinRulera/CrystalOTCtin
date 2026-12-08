@@ -1053,6 +1053,8 @@ void ThingType::loadTexture(const int animationPhase)
                     }
                 }
             }
+            const bool outfitMask = recoloredOutfit &&
+                frame >= static_cast<size_t>(m_numPatternX * m_numPatternY * m_numPatternZ);
             // Content-addressed cache: invalidate automatically when source pixels change.
             uint64_t hash = 14695981039346656037ULL;
             for (int y = 0; y < rect.height(); ++y)
@@ -1066,8 +1068,8 @@ void ThingType::loadTexture(const int animationPhase)
 #else
             constexpr auto backend = "scale2x";
 #endif
-            const auto cachePath = fmt::format("/hd-cache/{}-v1-{}-{}-{}-{}-{}.png",
-                backend, static_cast<int>(m_category), frame, rect.width(), rect.height(), hash);
+            const auto cachePath = fmt::format("/hd-cache/{}-v2-{}-{}-{}-{}.png",
+                backend, outfitMask ? "mask" : "color", rect.width(), rect.height(), hash);
             if (g_resources.fileExists(cachePath)) {
                 const auto cached = Image::load(cachePath);
                 if (cached && cached->getBpp() == 4 && cached->getWidth() == rect.width() * 2 &&
@@ -1077,7 +1079,8 @@ void ThingType::loadTexture(const int animationPhase)
                     continue;
                 }
             }
-            if (!spriteupscale::hdScaleInto(fullImage, uploadImage, rect.left(), rect.top(),
+            const auto scaleFrame = outfitMask ? spriteupscale::scale2xInto : spriteupscale::hdScaleInto;
+            if (!scaleFrame(fullImage, uploadImage, rect.left(), rect.top(),
                                            rect.width(), rect.height(), rect.left() * 2, rect.top() * 2)) {
                 // Invalid frame metadata must not leave a partially generated HD texture.
                 uploadImage = fullImage;
@@ -1085,8 +1088,6 @@ void ThingType::loadTexture(const int animationPhase)
                 break;
             }
             // Outfit recoloring masks must not receive contrast enhancement.
-            const bool outfitMask = m_category == ThingCategoryCreature &&
-                textureLayers > 1 && frame >= static_cast<size_t>(m_numPatternX * m_numPatternY * m_numPatternZ);
             if (!outfitMask)
                 spriteupscale::remasterFrame(uploadImage, rect.left() * 2, rect.top() * 2,
                                             rect.width() * 2, rect.height() * 2);
