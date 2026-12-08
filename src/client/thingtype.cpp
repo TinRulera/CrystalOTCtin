@@ -1087,6 +1087,7 @@ void ThingType::loadTexture(const int animationPhase)
 #endif
             const auto cachePath = fmt::format("/hd-cache/{}-v3-{}-{}-{}-{}-{}.png",
                 backend, outfitMask ? "mask" : "color", g_gameConfig.getHdSharpness(), rect.width(), rect.height(), hash);
+            bool invalidCache = false;
             if (g_resources.fileExists(cachePath)) {
                 const auto cached = Image::load(cachePath);
                 if (cached && cached->getBpp() == 4 && cached->getWidth() == rect.width() * 2 &&
@@ -1095,6 +1096,7 @@ void ThingType::loadTexture(const int animationPhase)
                     uploadImage->setTransparentPixel(true);
                     continue;
                 }
+                invalidCache = true;
             }
             const auto scaleFrame = outfitMask ? spriteupscale::scale2xInto : spriteupscale::hdScaleInto;
             if (!scaleFrame(fullImage, uploadImage, rect.left(), rect.top(),
@@ -1112,7 +1114,7 @@ void ThingType::loadTexture(const int animationPhase)
             try {
                 static std::mutex cacheWriteMutex;
                 std::scoped_lock lock(cacheWriteMutex);
-                if (!g_resources.fileExists(cachePath)) {
+                if (invalidCache || !g_resources.fileExists(cachePath)) {
                     g_resources.makeDir("/hd-cache");
                     auto cached = std::make_shared<Image>(Size(rect.width() * 2, rect.height() * 2));
                     for (int y = 0; y < cached->getHeight(); ++y)
