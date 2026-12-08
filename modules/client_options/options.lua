@@ -2345,11 +2345,12 @@ end
 -- when the settings are confirmed. Nil = the selection has not been touched since the last confirmation.
 pendingRenderBackendFrom = nil
 
-local function commitSpriteQuality()
+local function commitSpriteQuality(forcedMode)
 	local combo = panels.graphicsPanel:recursiveGetChildById("spriteQuality")
 	local selected = combo and combo:getCurrentOption()
-	if not selected then return false end
-	local enabled = selected.data == 2
+	if forcedMode == nil and not selected then return false end
+	local enabled = forcedMode
+	if enabled == nil then enabled = selected.data == 2 end
 	local settings = g_configs.getSettings()
 	settings:setValue("hdSprites", enabled and "true" or "false")
 	local sharpness = panels.graphicsPanel:recursiveGetChildById("hdSharpness")
@@ -2419,7 +2420,7 @@ function activateSpriteMode(enabled)
 	local combo = panels.graphicsPanel:recursiveGetChildById("spriteQuality")
 	if not combo then return end
 	combo:setCurrentOptionByData(enabled and 2 or 1)
-	commitRenderBackendChange(commitSpriteQuality(), true)
+	commitRenderBackendChange(commitSpriteQuality(enabled), true)
 end
 
 function applyOptions()
