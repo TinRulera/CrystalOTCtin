@@ -1,3 +1,4 @@
+#include "framework/core/resourcemanager.h"
 #include <atomic>
 /*
  * Copyright (c) 2010-2026 OTClient <https://github.com/edubart/otclient>
@@ -1036,6 +1037,21 @@ void ThingType::loadTexture(const int animationPhase)
         // Scale frames independently so adjacent atlas entries cannot bleed.
         for (size_t frame = 0; frame < textureData.pos.size(); ++frame) {
             const auto& rect = textureData.pos[frame].originRects;
+            const bool recoloredOutfit = m_category == ThingCategoryCreature && textureLayers > 1;
+            // Replacement frames use appearance IDs, not server item IDs.
+            if (!recoloredOutfit) {
+                const auto replacementPath = fmt::format("/data/hd-sprites/{}/{}/{}/{}/{}.png",
+                    g_game.getClientVersion(), static_cast<int>(m_category), m_id, animationPhase, frame);
+                if (g_resources.fileExists(replacementPath)) {
+                    const auto replacement = Image::load(replacementPath);
+                    if (replacement && replacement->getBpp() == 4 &&
+                        replacement->getWidth() == rect.width() * 2 && replacement->getHeight() == rect.height() * 2) {
+                        uploadImage->blit(rect.topLeft() * 2, replacement);
+                        uploadImage->setTransparentPixel(true);
+                        continue;
+                    }
+                }
+            }
             if (!spriteupscale::hdScaleInto(fullImage, uploadImage, rect.left(), rect.top(),
                                            rect.width(), rect.height(), rect.left() * 2, rect.top() * 2)) {
                 // Invalid frame metadata must not leave a partially generated HD texture.
