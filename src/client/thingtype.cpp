@@ -1,3 +1,4 @@
+#include <atomic>
 /*
  * Copyright (c) 2010-2026 OTClient <https://github.com/edubart/otclient>
  *
@@ -1027,7 +1028,7 @@ void ThingType::loadTexture(const int animationPhase)
     ImagePtr uploadImage = fullImage;
     const int maxTextureSize = g_graphics.getMaxTextureSize();
     textureData.pixelScale = 1;
-    if (protobufSupported && !useCustomImage && g_gameConfig.getSpriteSize() == 32 && g_gameConfig.isHdSprites() &&
+    if (!useCustomImage && g_gameConfig.getSpriteSize() == 32 && g_gameConfig.isHdSprites() &&
         maxTextureSize > 0 && fullImage->getWidth() <= maxTextureSize / 2 && fullImage->getHeight() <= maxTextureSize / 2) {
         textureData.pixelScale = 2;
         uploadImage = std::make_shared<Image>(fullImage->getSize() * 2);
@@ -1042,6 +1043,20 @@ void ThingType::loadTexture(const int animationPhase)
                 textureData.pixelScale = 1;
                 break;
             }
+        }
+    }
+    if (g_gameConfig.isHdSprites()) {
+        // Report the first successful upload and first fallback, even with concurrent loaders.
+        static std::atomic_bool reportedHD{false};
+        static std::atomic_bool reportedFallback{false};
+        if (textureData.pixelScale == 2 && !reportedHD.exchange(true)) {
+#ifdef OTC_USE_XBRZ
+            g_logger.info("HD sprites: xBRZ 2x atlas {}x{} -> {}x{}", fullImage->getWidth(), fullImage->getHeight(), uploadImage->getWidth(), uploadImage->getHeight());
+#else
+            g_logger.info("HD sprites: Scale2x fallback atlas {}x{} -> {}x{}", fullImage->getWidth(), fullImage->getHeight(), uploadImage->getWidth(), uploadImage->getHeight());
+#endif
+        } else if (textureData.pixelScale == 1 && !useCustomImage && !reportedFallback.exchange(true)) {
+            g_logger.warning("HD sprites: classic fallback, atlas {}x{}, logical sprite size {}, GPU limit {}", fullImage->getWidth(), fullImage->getHeight(), g_gameConfig.getSpriteSize(), maxTextureSize);
         }
     }
     textureData.source = std::make_shared<Texture>(uploadImage, false, false);
