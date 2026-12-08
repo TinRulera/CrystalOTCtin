@@ -71,14 +71,16 @@ inline bool hdScaleInto(const ImagePtr& source, const ImagePtr& result, int sx, 
             input[y * w + x] = (uint32_t(p[3]) << 24) | (uint32_t(p[0]) << 16) | (uint32_t(p[1]) << 8) | uint32_t(p[2]);
         }
     xbrz::scale(2, input.data(), output.data(), w, h, xbrz::ColorFormat::ARGB_UNBUFFERED);
+    bool transparent = false;
     for (int y = 0; y < h * 2; ++y)
         for (int x = 0; x < w * 2; ++x) {
             const uint32_t p = output[y * w * 2 + x];
             const uint8_t rgba[] = {uint8_t(p >> 16), uint8_t(p >> 8), uint8_t(p), uint8_t(p >> 24)};
             result->setPixel(dx + x, dy + y, rgba);
-            if (rgba[3] != 255)
-                result->setTransparentPixel(true);
+            transparent |= rgba[3] != 255;
         }
+    if (transparent)
+        result->setTransparentPixel(true);
     return true;
 #else
     return scale2xInto(source, result, sx, sy, w, h, dx, dy);
