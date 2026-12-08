@@ -87,6 +87,42 @@ inline bool hdScaleInto(const ImagePtr& source, const ImagePtr& result, int sx, 
 #endif
 }
 
+inline bool scale4xInto(const ImagePtr& source, const ImagePtr& result, int sx, int sy, int w, int h, int dx, int dy)
+{
+    if (w <= 0 || h <= 0) return false;
+    auto intermediate = std::make_shared<Image>(Size(w * 2, h * 2));
+    return scale2xInto(source, intermediate, sx, sy, w, h, 0, 0) &&
+           scale2xInto(intermediate, result, 0, 0, w * 2, h * 2, dx, dy);
+}
+
+inline bool hdScale4xInto(const ImagePtr& source, const ImagePtr& result, int sx, int sy, int w, int h, int dx, int dy)
+{
+#ifdef OTC_USE_XBRZ
+    if (!source || !result || source->getBpp() != 4 || result->getBpp() != 4 || w <= 0 || h <= 0 ||
+        sx < 0 || sy < 0 || dx < 0 || dy < 0 || sx + w > source->getWidth() || sy + h > source->getHeight() ||
+        dx + w * 4 > result->getWidth() || dy + h * 4 > result->getHeight()) return false;
+    thread_local std::vector<uint32_t> input, output;
+    input.resize(static_cast<size_t>(w) * h);
+    output.resize(input.size() * 16);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const auto p = source->getPixel(sx + x, sy + y);
+            input[y * w + x] = (uint32_t(p[3]) << 24) | (uint32_t(p[0]) << 16) | (uint32_t(p[1]) << 8) | uint32_t(p[2]);
+        }
+    xbrz::scale(4, input.data(), output.data(), w, h, xbrz::ColorFormat::ARGB_UNBUFFERED);
+    for (int y = 0; y < h * 4; ++y)
+        for (int x = 0; x < w * 4; ++x) {
+            const uint32_t p = output[y * w * 4 + x];
+            const uint8_t rgba[] = {uint8_t(p >> 16), uint8_t(p >> 8), uint8_t(p), uint8_t(p >> 24)};
+            result->setPixel(dx + x, dy + y, rgba);
+            if (rgba[3] != 255) result->setTransparentPixel(true);
+        }
+    return true;
+#else
+    return scale4xInto(source, result, sx, sy, w, h, dx, dy);
+#endif
+}
+
  // Local luminance enhancement, confined to a single upscaled frame.
  // Preserve alpha and avoid sharpening across transparent silhouettes.
 inline void remasterFrame(const ImagePtr& image, int x0, int y0, int w, int h, int strength = 75)
