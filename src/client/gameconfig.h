@@ -36,6 +36,7 @@ public:
 
     uint8_t getSpriteSize() { return m_spriteSize; }
     int getHdSharpness() const { return m_hdSharpness; }
+    void setHdSharpness(int value) { m_hdSharpness = value < 0 ? 0 : (value > 150 ? 150 : value); }
     bool isHdSprites() const { return m_hdSprites; }
     void setHdSprites(bool enabled) { m_hdSprites = enabled; }
     uint16_t getLastSupportedVersion() const { return m_lastSupportedVersion; }
