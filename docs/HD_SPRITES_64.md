@@ -82,3 +82,21 @@ inventory icons, map transitions and GPU memory. Test the optional shader
 separately. No hand-redrawn artwork is supplied by this implementation.
 
 HD rendering uses the full logical frame to retain interpolated silhouette edges. Original crop metadata remains available for logical sizing and light anchors. Replacement artwork must preserve the frame dimensions and logical anchor; it need not reproduce the original alpha crop exactly.
+
+
+## Preparing replacement artwork
+
+The editor-only ThingType::exportImage supports modern Protobuf appearance sheets.
+Exported sheets contain multiple patterns, layers and animation phases; isolate
+one complete logical frame before using the preparation utility.
+
+Install Pillow and run:
+```sh
+python tools/prepare_hd_frame.py original.png data/hd-sprites 1530 0 1234 0 0
+python tools/validate_hd_pack.py data/hd-sprites
+```
+
+The identifiers above are illustrative, not verified appearance IDs.
+The preparation utility produces nearest-neighbor templates for artists,
+not finished HD art. The validator checks PNG headers and directory layout,
+not the exact appearance metadata or complete PNG decoding.
