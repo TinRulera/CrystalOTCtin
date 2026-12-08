@@ -9,6 +9,7 @@ def main():
     p.add_argument("output", type=Path)
     for name in ("width", "height", "patterns_x", "patterns_y", "patterns_z", "layers", "phases"):
         p.add_argument(name, type=int)
+    p.add_argument("--templates", action="store_true", help="double frames to editable HD canvases")
     a = p.parse_args()
     if min(a.width, a.height, a.patterns_x, a.patterns_y, a.patterns_z, a.layers, a.phases) < 1:
         p.error("all dimensions and counts must be positive")
@@ -31,7 +32,10 @@ def main():
                         target.parent.mkdir(parents=True, exist_ok=True)
                         if target.exists():
                             raise FileExistsError(target)
-                        sheet.crop((left, top, left + w, top + h)).save(target)
+                        image = sheet.crop((left, top, left + w, top + h))
+                        if a.templates:
+                            image = image.resize((w * 2, h * 2), Image.Resampling.NEAREST)
+                        image.save(target)
 
 if __name__ == "__main__":
     main()
