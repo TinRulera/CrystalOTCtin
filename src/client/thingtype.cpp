@@ -1068,8 +1068,8 @@ void ThingType::loadTexture(const int animationPhase)
 #else
             constexpr auto backend = "scale2x";
 #endif
-            const auto cachePath = fmt::format("/hd-cache/{}-v2-{}-{}-{}-{}.png",
-                backend, outfitMask ? "mask" : "color", rect.width(), rect.height(), hash);
+            const auto cachePath = fmt::format("/hd-cache/{}-v3-{}-{}-{}-{}-{}.png",
+                backend, outfitMask ? "mask" : "color", g_gameConfig.getHdSharpness(), rect.width(), rect.height(), hash);
             if (g_resources.fileExists(cachePath)) {
                 const auto cached = Image::load(cachePath);
                 if (cached && cached->getBpp() == 4 && cached->getWidth() == rect.width() * 2 &&
@@ -1090,7 +1090,7 @@ void ThingType::loadTexture(const int animationPhase)
             // Outfit recoloring masks must not receive contrast enhancement.
             if (!outfitMask)
                 spriteupscale::remasterFrame(uploadImage, rect.left() * 2, rect.top() * 2,
-                                            rect.width() * 2, rect.height() * 2);
+                                            rect.width() * 2, rect.height() * 2, g_gameConfig.getHdSharpness());
             // Cache failures must never prevent gameplay. Serialize filesystem writes.
             try {
                 static std::mutex cacheWriteMutex;
