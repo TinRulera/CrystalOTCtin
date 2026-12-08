@@ -61,3 +61,22 @@ automatic scaler. Classic mode ignores replacement packs.
 Automatic processing uses xBRZ 2x followed by bounded local luminance
 enhancement on opaque pixels, excluding outfit mask layers. This is not
 hand-redrawn artwork. No replacement artwork is bundled.
+
+
+## Runtime configuration and validation
+
+Select HD (64px) and HD sharpness in Graphics, apply and restart.
+Sharpness 0 disables the CPU contrast pass; 100 is the default.
+Map - HD Sharpness is a separate optional post-processing shader.
+The GLSL shader is intended for GL-based backends (including ANGLE);
+native Vulkan support is not established.
+
+Generated PNGs are stored in /hd-cache in the user write directory.
+Cache keys include source pixels, dimensions, backend, mask mode and
+sharpness. Close the client before deleting this directory to reclaim
+space. Old cache versions are not automatically removed.
+
+Validation checklist: compare the same map at identical zoom in classic
+and HD, verify startup and atlas logs, outfit recoloring, animated items,
+inventory icons, map transitions and GPU memory. Test the optional shader
+separately. No hand-redrawn artwork is supplied by this implementation.
