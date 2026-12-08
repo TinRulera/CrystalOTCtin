@@ -1055,6 +1055,16 @@ void ThingType::loadTexture(const int animationPhase)
             }
             const bool outfitMask = recoloredOutfit &&
                 frame >= static_cast<size_t>(m_numPatternX * m_numPatternY * m_numPatternZ);
+            // Avoid disk I/O for empty atlas slots.
+            bool visible = false;
+            for (int y = 0; y < rect.height() && !visible; ++y)
+                for (int x = 0; x < rect.width(); ++x)
+                    if (fullImage->getPixel(rect.left() + x, rect.top() + y)[3] != 0) {
+                        visible = true;
+                        break;
+                    }
+            if (!visible)
+                continue;
             // Content-addressed cache: invalidate automatically when source pixels change.
             uint64_t hash = 14695981039346656037ULL;
             for (int y = 0; y < rect.height(); ++y)
