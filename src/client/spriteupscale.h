@@ -82,4 +82,36 @@ inline bool hdScaleInto(const ImagePtr& source, const ImagePtr& result, int sx, 
 #endif
 }
 
+ // Local luminance enhancement, confined to a single upscaled frame.
+ // Preserve alpha and avoid sharpening across transparent silhouettes.
+inline void remasterFrame(const ImagePtr& image, int x0, int y0, int w, int h)
+{
+    if (!image || image->getBpp() != 4 || w < 3 || h < 3 ||
+        x0 < 0 || y0 < 0 || x0 + w > image->getWidth() || y0 + h > image->getHeight())
+        return;
+    std::vector<int> luminance(static_cast<size_t>(w) * h);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const auto p = image->getPixel(x0 + x, y0 + y);
+            luminance[y * w + x] = (54 * p[0] + 183 * p[1] + 19 * p[2]) / 256;
+        }
+    for (int y = 1; y < h - 1; ++y)
+        for (int x = 1; x < w - 1; ++x) {
+            const auto p = image->getPixel(x0 + x, y0 + y);
+            if (p[3] != 255 || image->getPixel(x0+x-1,y0+y)[3] != 255 ||
+                image->getPixel(x0+x+1,y0+y)[3] != 255 ||
+                image->getPixel(x0+x,y0+y-1)[3] != 255 ||
+                image->getPixel(x0+x,y0+y+1)[3] != 255)
+                continue;
+            const auto k = y * w + x;
+            const int average = (luminance[k-1] + luminance[k+1] + luminance[k-w] + luminance[k+w]) / 4;
+            const int delta = std::clamp((luminance[k] - average) * 3 / 4, -18, 18);
+            const uint8_t rgba[] = {
+                static_cast<uint8_t>(std::clamp(int(p[0])+delta,0,255)),
+                static_cast<uint8_t>(std::clamp(int(p[1])+delta,0,255)),
+                static_cast<uint8_t>(std::clamp(int(p[2])+delta,0,255)), p[3]};
+            image->setPixel(x0+x,y0+y,rgba);
+        }
+}
+
 }
