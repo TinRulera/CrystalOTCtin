@@ -64,3 +64,19 @@ TEST(SpriteUpscale, NativeBackendDoublesFrame)
     ASSERT_TRUE(spriteupscale::hdScaleInto(src, dst, 0, 0, 2, 2, 0, 0));
     EXPECT_EQ(std::memcmp(dst->getPixel(2, 2), rgba, 4), 0);
 }
+
+TEST(SpriteUpscale, SharpnessZeroPreservesPixels)
+{
+    auto image = std::make_shared<Image>(Size(3, 3));
+    const uint8_t dark[] = {40, 50, 60, 255};
+    const uint8_t bright[] = {140, 150, 160, 255};
+    for (int y = 0; y < 3; ++y)
+        for (int x = 0; x < 3; ++x)
+            image->setPixel(x, y, dark);
+    image->setPixel(1, 1, bright);
+    spriteupscale::remasterFrame(image, 0, 0, 3, 3, 0);
+    EXPECT_EQ(std::memcmp(image->getPixel(1, 1), bright, 4), 0);
+    spriteupscale::remasterFrame(image, 0, 0, 3, 3, 150);
+    EXPECT_GT(image->getPixel(1, 1)[0], bright[0]);
+    EXPECT_EQ(image->getPixel(1, 1)[3], 255);
+}
