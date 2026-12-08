@@ -1450,6 +1450,17 @@ void ThingType::exportImage(const std::string& fileName)
             for (int x = 0; x < m_numPatternX; ++x) {
                 for (int l = 0; l < m_layers; ++l) {
                     for (int a = 0; a < m_animationPhases; ++a) {
+                        if (g_game.isUsingProtobuf()) {
+                            const auto sprite = g_sprites.getSpriteImage(m_spritesIndex[getSpriteIndex(-1, -1, l, x, y, z, a)]);
+                            if (sprite) {
+                                const int tile = g_gameConfig.getSpriteSize();
+                                const Point framePos(tile * m_size.width() * (x + m_numPatternX * l),
+                                    tile * m_size.height() * (y + m_numPatternY * a + m_numPatternY * m_animationPhases * z));
+                                image->blit(framePos + Point(tile * m_size.width() - sprite->getWidth(),
+                                    tile * m_size.height() - sprite->getHeight()), sprite);
+                            }
+                            continue;
+                        }
                         for (int w = 0; w < m_size.width(); ++w) {
                             for (int h = 0; h < m_size.height(); ++h) {
                                 image->blit(Point(g_gameConfig.getSpriteSize() * (m_size.width() - w - 1 + m_size.width() * x + m_size.width() * m_numPatternX * l),
