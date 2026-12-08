@@ -84,10 +84,13 @@ inline bool hdScaleInto(const ImagePtr& source, const ImagePtr& result, int sx, 
 
  // Local luminance enhancement, confined to a single upscaled frame.
  // Preserve alpha and avoid sharpening across transparent silhouettes.
-inline void remasterFrame(const ImagePtr& image, int x0, int y0, int w, int h)
+inline void remasterFrame(const ImagePtr& image, int x0, int y0, int w, int h, int strength = 75)
 {
     if (!image || image->getBpp() != 4 || w < 3 || h < 3 ||
         x0 < 0 || y0 < 0 || x0 + w > image->getWidth() || y0 + h > image->getHeight())
+        return;
+    strength = std::clamp(strength, 0, 150);
+    if (strength == 0)
         return;
     std::vector<int> luminance(static_cast<size_t>(w) * h);
     for (int y = 0; y < h; ++y)
@@ -105,7 +108,7 @@ inline void remasterFrame(const ImagePtr& image, int x0, int y0, int w, int h)
                 continue;
             const auto k = y * w + x;
             const int average = (luminance[k-1] + luminance[k+1] + luminance[k-w] + luminance[k+w]) / 4;
-            const int delta = std::clamp((luminance[k] - average) * 3 / 4, -18, 18);
+            const int delta = std::clamp((luminance[k] - average) * strength / 100, -18, 18);
             const uint8_t rgba[] = {
                 static_cast<uint8_t>(std::clamp(int(p[0])+delta,0,255)),
                 static_cast<uint8_t>(std::clamp(int(p[1])+delta,0,255)),
