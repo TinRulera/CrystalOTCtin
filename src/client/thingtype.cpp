@@ -823,16 +823,20 @@ void ThingType::draw(const Point& dest, const int layer, const int xPattern, con
         return;
     }
 
-    const auto& textureOffset = textureData.pos[frameIndex].offsets;
-    const auto& logicalRect = textureData.pos[frameIndex].rects;
+    const auto& frame = textureData.pos[frameIndex];
+    const auto& textureOffset = frame.offsets;
+    const auto& logicalRect = frame.rects;
     if (textureData.pixelScale == 2 && (logicalRect.width() <= 0 || logicalRect.height() <= 0)) {
         g_drawPool.resetOnlyOnceParameters();
         return;
     }
     const bool hd = textureData.pixelScale == 2;
-    const Rect textureRect(hd ? logicalRect.topLeft() * 2 : logicalRect.topLeft(), hd ? logicalRect.size() * 2 : logicalRect.size());
+    // HD edge interpolation can extend beyond the original alpha crop.
+    const auto& drawRect = hd ? frame.originRects : logicalRect;
+    const Point drawOffset = hd ? Point(0, 0) : textureOffset;
+    const Rect textureRect(hd ? drawRect.topLeft() * 2 : drawRect.topLeft(), hd ? drawRect.size() * 2 : drawRect.size());
 
-    const Rect screenRect(dest + (textureOffset - m_displacement - (m_size.toPoint() - Point(1)) * g_gameConfig.getSpriteSize()) * g_drawPool.getScaleFactor(), logicalRect.size() * g_drawPool.getScaleFactor());
+    const Rect screenRect(dest + (drawOffset - m_displacement - (m_size.toPoint() - Point(1)) * g_gameConfig.getSpriteSize()) * g_drawPool.getScaleFactor(), drawRect.size() * g_drawPool.getScaleFactor());
 
     if (drawThings && texture) {
         const auto& newColor = m_opacity < 1.0f ? Color(color, m_opacity) : color;
@@ -848,7 +852,8 @@ void ThingType::draw(const Point& dest, const int layer, const int xPattern, con
     }
 
     if (lightView && hasLight()) {
-        lightView->addLightSource(screenRect.center(), m_light);
+        const Rect lightRect(dest + (textureOffset - m_displacement - (m_size.toPoint() - Point(1)) * g_gameConfig.getSpriteSize()) * g_drawPool.getScaleFactor(), logicalRect.size() * g_drawPool.getScaleFactor());
+        lightView->addLightSource(lightRect.center(), m_light);
     }
 }
 
