@@ -620,6 +620,13 @@ local function setupComboBox()
 		spriteQuality:setCurrentOptionByData(enabled and 2 or 1)
 
 	end
+	local sharpness = panels.graphicsPanel:recursiveGetChildById("hdSharpness")
+	if sharpness and g_gameConfig.getHdSharpness then
+		for _, value in ipairs({0, 50, 75, 100, 150}) do
+			sharpness:addOption(tr("HD sharpness") .. ": " .. value, value)
+		end
+		sharpness:setCurrentOptionByData(g_gameConfig.getHdSharpness())
+	end
 	local graphicsEngineCombobox = panels.graphicsPanel:recursiveGetChildById("graphicsEngine")
 	local antialiasingModeCombobox = panels.graphicsPanel:recursiveGetChildById("antialiasingMode")
 	local framesRarityCombobox = panels.interface:recursiveGetChildById("frames")
@@ -2341,9 +2348,16 @@ local function commitSpriteQuality()
 	local enabled = selected.data == 2
 	local settings = g_configs.getSettings()
 	settings:setValue("hdSprites", enabled and "true" or "false")
+	local sharpness = panels.graphicsPanel:recursiveGetChildById("hdSharpness")
+	local strength = sharpness and sharpness:getCurrentOption()
+	local changed = false
+	if strength and g_gameConfig.getHdSharpness then
+		settings:setValue("hdSharpness", tostring(strength.data))
+		changed = strength.data ~= g_gameConfig.getHdSharpness()
+	end
 	settings:save()
 	g_logger.info("HD sprites saved: " .. tostring(enabled))
-	return enabled ~= g_gameConfig.isHdSprites()
+	return enabled ~= g_gameConfig.isHdSprites() or (enabled and changed)
 end
 
 local function commitRenderBackendChange(spriteRestart)
@@ -2437,6 +2451,11 @@ function cancelOptions()
 		combo:setCurrentOptionByData(enabled and 2 or 1)
 	end
 
+	local sharpness = panels.graphicsPanel:recursiveGetChildById("hdSharpness")
+	if sharpness and g_gameConfig.getHdSharpness then
+		local settings = g_configs.getSettings()
+		sharpness:setCurrentOptionByData(tonumber(settings:getValue("hdSharpness")) or g_gameConfig.getHdSharpness())
+	end
 	revertDeferredOptions()
 
 	if revertKeybindChanges then
