@@ -1038,6 +1038,13 @@ void ThingType::loadTexture(const int animationPhase)
         // Scale frames independently so adjacent atlas entries cannot bleed.
         for (size_t frame = 0; frame < textureData.pos.size(); ++frame) {
             const auto& rect = textureData.pos[frame].originRects;
+            if (rect.width() <= 0 || rect.height() <= 0 || rect.left() < 0 || rect.top() < 0 ||
+                rect.left() + rect.width() > fullImage->getWidth() ||
+                rect.top() + rect.height() > fullImage->getHeight()) {
+                uploadImage = fullImage;
+                textureData.pixelScale = 1;
+                break;
+            }
             const bool recoloredOutfit = m_category == ThingCategoryCreature && textureLayers > 1;
             // Replacement frames use appearance IDs, not server item IDs.
             if (!recoloredOutfit) {
@@ -1133,7 +1140,9 @@ void ThingType::loadTexture(const int animationPhase)
         }
     }
     textureData.source = std::make_shared<Texture>(uploadImage, false, false);
-    textureData.source->allowAtlasCache();
+    // HD atlases already occupy four times the original pixel area. Avoid duplicating very large textures in the shared atlas.
+    if (textureData.pixelScale == 1 || (uploadImage->getWidth() <= 512 && uploadImage->getHeight() <= 512))
+        textureData.source->allowAtlasCache();
 }
 
 Size ThingType::getBestTextureDimension(int w, int h, const int count)
