@@ -826,7 +826,7 @@ void ThingType::draw(const Point& dest, const int layer, const int xPattern, con
     const auto& frame = textureData.pos[frameIndex];
     const auto& textureOffset = frame.offsets;
     const auto& logicalRect = frame.rects;
-    if (textureData.pixelScale == 2 && (logicalRect.width() <= 0 || logicalRect.height() <= 0)) {
+    if (textureData.pixelScale == 2 && (frame.originRects.width() <= 0 || frame.originRects.height() <= 0)) {
         g_drawPool.resetOnlyOnceParameters();
         return;
     }
@@ -853,7 +853,7 @@ void ThingType::draw(const Point& dest, const int layer, const int xPattern, con
 
     if (lightView && hasLight()) {
         const Rect lightRect(dest + (textureOffset - m_displacement - (m_size.toPoint() - Point(1)) * g_gameConfig.getSpriteSize()) * g_drawPool.getScaleFactor(), logicalRect.size() * g_drawPool.getScaleFactor());
-        lightView->addLightSource(lightRect.center(), m_light);
+        lightView->addLightSource(hd && (logicalRect.width() <= 0 || logicalRect.height() <= 0) ? screenRect.center() : lightRect.center(), m_light);
     }
 }
 
