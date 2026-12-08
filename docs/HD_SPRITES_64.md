@@ -80,3 +80,5 @@ Validation checklist: compare the same map at identical zoom in classic
 and HD, verify startup and atlas logs, outfit recoloring, animated items,
 inventory icons, map transitions and GPU memory. Test the optional shader
 separately. No hand-redrawn artwork is supplied by this implementation.
+
+HD rendering uses the full logical frame to retain interpolated silhouette edges. Original crop metadata remains available for logical sizing and light anchors. Replacement artwork must preserve the frame dimensions and logical anchor; it need not reproduce the original alpha crop exactly.
