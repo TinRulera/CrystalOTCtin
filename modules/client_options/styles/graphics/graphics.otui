@@ -74,11 +74,29 @@ UIWidget
     mouse-scroll: false
     !tooltip: tr('Classic or HD sprites. Changes take effect after restarting the client.')
 
+  Button
+    id: activateClassicSprites
+    !text: tr('Classic 32')
+    width: 96
+    height: 22
+    anchors.left: spriteQuality.left
+    anchors.top: spriteQuality.bottom
+    margin-top: 5
+
+  Button
+    id: activateHdSprites
+    !text: tr('Activate HD 64')
+    width: 100
+    height: 22
+    anchors.left: activateClassicSprites.right
+    anchors.top: activateClassicSprites.top
+    margin-left: 4
+
   QtComboBox
     id: hdSharpness
     width: 200
     anchors.left: spriteQuality.left
-    anchors.top: spriteQuality.bottom
+    anchors.top: activateClassicSprites.bottom
     margin-top: 6
     mouse-scroll: false
     !tooltip: tr('HD sharpness. Restart required.')
