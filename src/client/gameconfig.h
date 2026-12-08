@@ -35,6 +35,7 @@ public:
     void terminate();
 
     uint8_t getSpriteSize() { return m_spriteSize; }
+    int getHdSharpness() const { return m_hdSharpness; }
     bool isHdSprites() const { return m_hdSprites; }
     void setHdSprites(bool enabled) { m_hdSprites = enabled; }
     uint16_t getLastSupportedVersion() const { return m_lastSupportedVersion; }
@@ -97,6 +98,7 @@ private:
 
     // Game
     uint8_t m_spriteSize{ 32 };
+    int m_hdSharpness{ 100 };
     bool m_hdSprites{ false };
     uint16_t m_lastSupportedVersion{ 1 };
     bool m_stabilizeCameraOnWalk{ false };
