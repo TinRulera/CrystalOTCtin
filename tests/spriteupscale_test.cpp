@@ -37,3 +37,30 @@ TEST(SpriteUpscale, RejectsInvalidBounds)
     EXPECT_FALSE(spriteupscale::scale2xInto(src, dst, 0, 0, 2, 2, 1, 0));
     EXPECT_FALSE(spriteupscale::scale2xInto(src, dst, 0, 0, 0, 2, 0, 0));
 }
+
+TEST(SpriteUpscale, RemasterPreservesAlphaAndFlatColors)
+{
+    auto image = std::make_shared<Image>(Size(5, 5));
+    const uint8_t flat[] = {70, 90, 110, 255};
+    const uint8_t clear[] = {0, 0, 0, 0};
+    for (int y = 0; y < 5; ++y)
+        for (int x = 0; x < 5; ++x)
+            image->setPixel(x, y, flat);
+    image->setPixel(1, 2, clear);
+    spriteupscale::remasterFrame(image, 0, 0, 5, 5);
+    EXPECT_EQ(std::memcmp(image->getPixel(2, 2), flat, 4), 0);
+    EXPECT_EQ(image->getPixel(1, 2)[3], 0);
+    EXPECT_EQ(std::memcmp(image->getPixel(3, 3), flat, 4), 0);
+}
+
+TEST(SpriteUpscale, NativeBackendDoublesFrame)
+{
+    auto src = std::make_shared<Image>(Size(2, 2));
+    auto dst = std::make_shared<Image>(Size(4, 4));
+    const uint8_t rgba[] = {80, 120, 160, 255};
+    for (int y = 0; y < 2; ++y)
+        for (int x = 0; x < 2; ++x)
+            src->setPixel(x, y, rgba);
+    ASSERT_TRUE(spriteupscale::hdScaleInto(src, dst, 0, 0, 2, 2, 0, 0));
+    EXPECT_EQ(std::memcmp(dst->getPixel(2, 2), rgba, 4), 0);
+}
