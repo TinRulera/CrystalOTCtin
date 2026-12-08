@@ -74,10 +74,19 @@ UIWidget
     mouse-scroll: false
     !tooltip: tr('Classic or HD sprites. Changes take effect after restarting the client.')
 
+  QtComboBox
+    id: hdSharpness
+    width: 200
+    anchors.left: spriteQuality.left
+    anchors.top: spriteQuality.bottom
+    margin-top: 6
+    mouse-scroll: false
+    !tooltip: tr('HD sharpness. Restart required.')
+
   OnePixelDownFrame
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.top: spriteQuality.bottom
+    anchors.top: hdSharpness.bottom
     margin-top: 6
     margin-left: 1
     margin-right: 1 
