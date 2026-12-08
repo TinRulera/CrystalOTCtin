@@ -142,6 +142,8 @@ void GameConfig::loadGameNode(const OTMLNodePtr& mainNode) {
     for (const auto& node : mainNode->children()) {
         if (node->tag() == "sprite-size")
             m_spriteSize = node->value<int>();
+        else if (node->tag() == "hd-sharpness")
+            m_hdSharpness = std::clamp(node->value<int>(), 0, 150);
         else if (node->tag() == "hd-sprites")
             m_hdSprites = node->value<bool>();
         else if (node->tag() == "map")
