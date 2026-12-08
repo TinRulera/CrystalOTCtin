@@ -2364,10 +2364,10 @@ local function commitSpriteQuality()
 	return enabled ~= g_gameConfig.isHdSprites() or (enabled and changed)
 end
 
-local function commitRenderBackendChange(spriteRestart)
-	local from = pendingRenderBackendFrom
+local function commitRenderBackendChange(spriteRestart, spritesOnly)
+	local from = not spritesOnly and pendingRenderBackendFrom or nil
 
-	pendingRenderBackendFrom = nil
+	if not spritesOnly then pendingRenderBackendFrom = nil end
 
 	local to = getOption("graphicsEngine")
 	local backendChanged = from ~= nil and from ~= to and g_configs.setRenderBackend
@@ -2419,7 +2419,7 @@ function activateSpriteMode(enabled)
 	local combo = panels.graphicsPanel:recursiveGetChildById("spriteQuality")
 	if not combo then return end
 	combo:setCurrentOptionByData(enabled and 2 or 1)
-	commitRenderBackendChange(commitSpriteQuality())
+	commitRenderBackendChange(commitSpriteQuality(), true)
 end
 
 function applyOptions()
