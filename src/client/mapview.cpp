@@ -482,8 +482,8 @@ void MapView::updateRect(const Rect& rect) {
 
 void MapView::updateGeometry(const Size& visibleDimension)
 {
-    // Preserve native 64px HD detail in the map framebuffer, independently of AA.
-    float scaleFactor = (g_gameConfig.isHdSprites() || m_antiAliasingMode == Otc::ANTIALIASING_SMOOTH_RETRO) ? 2.f : 1.f;
+    // Preserve native 128px HD detail in the map framebuffer, independently of AA.
+    float scaleFactor = g_gameConfig.isHdSprites() ? 4.f : (m_antiAliasingMode == Otc::ANTIALIASING_SMOOTH_RETRO ? 2.f : 1.f);
 
     auto maxAwareRange = std::max<size_t>(visibleDimension.width(), visibleDimension.height());
 
@@ -499,10 +499,10 @@ void MapView::updateGeometry(const Size& visibleDimension)
 
     const auto& drawDimension = visibleDimension + 3;
     const int maxTextureSize = g_graphics.getMaxTextureSize();
-    if (g_gameConfig.isHdSprites() && scaleFactor > 1.f &&
+    while (g_gameConfig.isHdSprites() && scaleFactor > 1.f &&
         (drawDimension.width() * g_gameConfig.getSpriteSize() * scaleFactor > maxTextureSize ||
          drawDimension.height() * g_gameConfig.getSpriteSize() * scaleFactor > maxTextureSize))
-        scaleFactor = 1.f;
+        scaleFactor /= 2.f;
 
     const uint16_t tileSize = g_gameConfig.getSpriteSize() * scaleFactor;
     const auto& bufferSize = drawDimension * tileSize;
