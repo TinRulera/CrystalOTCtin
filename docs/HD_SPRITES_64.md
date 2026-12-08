@@ -42,3 +42,22 @@ In Graphics Options select Sprite Quality > HD (64px), then restart the client.
 The selection is saved immediately, independently of Apply/Cancel.
 Classic remains the default. GPU-size limits can cause individual frames to fall
 back to classic resolution. Build and visual verification remain required.
+
+
+## Remastered appearance packs
+
+HD mode accepts optional RGBA PNG replacement frames at:
+
+    /data/hd-sprites/<client-version>/<numeric-category>/<appearance-id>/<animation-phase>/<frame-index>.png
+
+Phase and frame indices are zero-based. The PNG must be exactly twice the
+original full frame width and height (including transparent padding). Keep the
+original alpha bounds, anchor and animation timing: the logical crop metadata
+is still derived from the original sprite. Appearance IDs are client IDs, not
+server item IDs. Recolorable outfits are deliberately excluded until a matching
+HD mask format is implemented. Missing or invalid-sized replacements use the
+automatic scaler. Classic mode ignores replacement packs.
+
+Automatic processing uses xBRZ 2x followed by bounded local luminance
+enhancement on opaque pixels, excluding outfit mask layers. This is not
+hand-redrawn artwork. No replacement artwork is bundled.
