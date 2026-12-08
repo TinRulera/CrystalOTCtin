@@ -142,10 +142,7 @@ if g_gameConfig.setHdSprites then
             local value = settings:getValue('hdSprites')
             g_gameConfig.setHdSprites(value == 'true' or value == '1')
         end
-        if g_gameConfig.setHdSharpness and settings and settings:exists('hdSharpness') then
-            local strength = tonumber(settings:getValue('hdSharpness'))
-            if strength then g_gameConfig.setHdSharpness(math.floor(strength)) end
-        end
+        if g_gameConfig.setHdSharpness then g_gameConfig.setHdSharpness(100) end
         g_logger.info('HD sprites active: ' .. tostring(g_gameConfig.isHdSprites()))
     end)
     if not ok then
