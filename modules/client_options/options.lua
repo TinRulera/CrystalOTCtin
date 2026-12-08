@@ -609,6 +609,10 @@ function toggleAdvancedMode(enabled)
 end
 
 local function setupComboBox()
+	local classicButton = panels.graphicsPanel:recursiveGetChildById("activateClassicSprites")
+	local hdButton = panels.graphicsPanel:recursiveGetChildById("activateHdSprites")
+	if classicButton then classicButton.onClick = function() activateSpriteMode(false) end end
+	if hdButton then hdButton.onClick = function() activateSpriteMode(true) end end
 	local spriteQuality = panels.graphicsPanel:recursiveGetChildById("spriteQuality")
 	if spriteQuality then
 		spriteQuality:addOption(tr("Classic (32px)"), 1)
@@ -2409,6 +2413,13 @@ local function commitRenderBackendChange(spriteRestart)
 	else
 		scheduleEvent(doRestart, 200)
 	end
+end
+
+function activateSpriteMode(enabled)
+	local combo = panels.graphicsPanel:recursiveGetChildById("spriteQuality")
+	if not combo then return end
+	combo:setCurrentOptionByData(enabled and 2 or 1)
+	commitRenderBackendChange(commitSpriteQuality())
 end
 
 function applyOptions()
