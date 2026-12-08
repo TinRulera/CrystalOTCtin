@@ -616,20 +616,13 @@ local function setupComboBox()
 	local spriteQuality = panels.graphicsPanel:recursiveGetChildById("spriteQuality")
 	if spriteQuality then
 		spriteQuality:addOption(tr("Classic (32px)"), 1)
-		spriteQuality:addOption(tr("HD (64px)"), 2)
+		spriteQuality:addOption(tr("HD (128px)"), 2)
 		local enabled = g_gameConfig.isHdSprites()
 		if g_configs.getSettings():exists("hdSprites") then
 			enabled = (g_configs.getSettings():getValue("hdSprites") == "true" or g_configs.getSettings():getValue("hdSprites") == "1")
 		end
 		spriteQuality:setCurrentOptionByData(enabled and 2 or 1)
 
-	end
-	local sharpness = panels.graphicsPanel:recursiveGetChildById("hdSharpness")
-	if sharpness and g_gameConfig.getHdSharpness then
-		for _, value in ipairs({0, 50, 75, 100, 150}) do
-			sharpness:addOption(tr("HD sharpness") .. ": " .. value, value)
-		end
-		sharpness:setCurrentOptionByData(g_gameConfig.getHdSharpness())
 	end
 	local graphicsEngineCombobox = panels.graphicsPanel:recursiveGetChildById("graphicsEngine")
 	local antialiasingModeCombobox = panels.graphicsPanel:recursiveGetChildById("antialiasingMode")
@@ -2353,16 +2346,10 @@ local function commitSpriteQuality(forcedMode)
 	if enabled == nil then enabled = selected.data == 2 end
 	local settings = g_configs.getSettings()
 	settings:setValue("hdSprites", enabled and "true" or "false")
-	local sharpness = panels.graphicsPanel:recursiveGetChildById("hdSharpness")
-	local strength = sharpness and sharpness:getCurrentOption()
-	local changed = false
-	if strength and g_gameConfig.getHdSharpness then
-		settings:setValue("hdSharpness", tostring(strength.data))
-		changed = strength.data ~= g_gameConfig.getHdSharpness()
-	end
+	settings:setValue("hdSharpness", "100")
 	settings:save()
 	g_logger.info("HD sprites saved: " .. tostring(enabled))
-	return enabled ~= g_gameConfig.isHdSprites() or (enabled and changed)
+	return enabled ~= g_gameConfig.isHdSprites()
 end
 
 local function commitRenderBackendChange(spriteRestart, spritesOnly)
@@ -2463,11 +2450,6 @@ function cancelOptions()
 		combo:setCurrentOptionByData(enabled and 2 or 1)
 	end
 
-	local sharpness = panels.graphicsPanel:recursiveGetChildById("hdSharpness")
-	if sharpness and g_gameConfig.getHdSharpness then
-		local settings = g_configs.getSettings()
-		sharpness:setCurrentOptionByData(tonumber(settings:getValue("hdSharpness")) or g_gameConfig.getHdSharpness())
-	end
 	revertDeferredOptions()
 
 	if revertKeybindChanges then
