@@ -67,6 +67,7 @@ UIWidget
 
   QtComboBox
     id: spriteQuality
+    visible: false
     width: 200
     anchors.left: antialiasingMode.left
     anchors.top: antialiasingMode.bottom
@@ -79,32 +80,23 @@ UIWidget
     !text: tr('Classic 32')
     width: 96
     height: 22
-    anchors.left: spriteQuality.left
-    anchors.top: spriteQuality.bottom
+    anchors.left: antialiasingMode.left
+    anchors.top: antialiasingMode.bottom
     margin-top: 5
 
   Button
     id: activateHdSprites
-    !text: tr('Activate HD 64')
+    !text: tr('HD 128')
     width: 100
     height: 22
     anchors.left: activateClassicSprites.right
     anchors.top: activateClassicSprites.top
     margin-left: 4
 
-  QtComboBox
-    id: hdSharpness
-    width: 200
-    anchors.left: spriteQuality.left
-    anchors.top: activateClassicSprites.bottom
-    margin-top: 6
-    mouse-scroll: false
-    !tooltip: tr('HD sharpness. Restart required.')
-
   OnePixelDownFrame
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.top: hdSharpness.bottom
+    anchors.top: activateClassicSprites.bottom
     margin-top: 6
     margin-left: 1
     margin-right: 1 
