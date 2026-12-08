@@ -60,8 +60,11 @@ inline bool hdScaleInto(const ImagePtr& source, const ImagePtr& result, int sx, 
         sx < 0 || sy < 0 || dx < 0 || dy < 0 || sx + w > source->getWidth() || sy + h > source->getHeight() ||
         dx + w * 2 > result->getWidth() || dy + h * 2 > result->getHeight())
         return false;
-    std::vector<uint32_t> input(static_cast<size_t>(w) * h);
-    std::vector<uint32_t> output(input.size() * 4);
+    // Reuse scratch storage on each loader thread, without sharing mutable buffers.
+    thread_local std::vector<uint32_t> input;
+    thread_local std::vector<uint32_t> output;
+    input.resize(static_cast<size_t>(w) * h);
+    output.resize(input.size() * 4);
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             const auto p = source->getPixel(sx + x, sy + y);
@@ -92,7 +95,8 @@ inline void remasterFrame(const ImagePtr& image, int x0, int y0, int w, int h, i
     strength = std::clamp(strength, 0, 150);
     if (strength == 0)
         return;
-    std::vector<int> luminance(static_cast<size_t>(w) * h);
+    thread_local std::vector<int> luminance;
+    luminance.resize(static_cast<size_t>(w) * h);
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             const auto p = image->getPixel(x0 + x, y0 + y);
