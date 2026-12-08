@@ -825,6 +825,10 @@ void ThingType::draw(const Point& dest, const int layer, const int xPattern, con
 
     const auto& textureOffset = textureData.pos[frameIndex].offsets;
     const auto& logicalRect = textureData.pos[frameIndex].rects;
+    if (logicalRect.width() <= 0 || logicalRect.height() <= 0) {
+        g_drawPool.resetOnlyOnceParameters();
+        return;
+    }
     const bool hd = textureData.pixelScale == 2;
     const Rect textureRect(hd ? logicalRect.topLeft() * 2 : logicalRect.topLeft(), hd ? logicalRect.size() * 2 : logicalRect.size());
 
