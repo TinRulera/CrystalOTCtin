@@ -1,4 +1,4 @@
-﻿-- chunkname: @/game_imbuementtracker/imbuementtracker.lua
+-- chunkname: @/game_imbuementtracker/imbuementtracker.lua
 
 local IMBUEMENTTRACKER_SLOTS = {
 	INVENTORYSLOT_FEET = 8,
@@ -8,6 +8,12 @@ local IMBUEMENTTRACKER_SLOTS = {
 	INVENTORYSLOT_BACKPACK = 3,
 	INVENTORYSLOT_HEAD = 1
 }
+local TRACKED_SLOT_SET = {}
+
+for _, slotId in pairs(IMBUEMENTTRACKER_SLOTS) do
+	TRACKED_SLOT_SET[slotId] = true
+end
+
 local IMBUEMENTTRACKER_FILTERS = {
 	showLessThan1h = true,
 	showNoImbuements = true,
@@ -15,17 +21,35 @@ local IMBUEMENTTRACKER_FILTERS = {
 	showBetween1hAnd3h = true
 }
 
+local cachedFilters = nil
+
 imbuementTrackerButton = nil
 imbuementTrackerMenuButton = nil
 
-function loadFilters()
-	local settings = g_settings.getNode("ImbuementTracker")
+local function cloneFilterTable(source)
+	local result = {}
 
-	if not settings or not settings.filters then
-		return IMBUEMENTTRACKER_FILTERS
+	for k, defaultValue in pairs(IMBUEMENTTRACKER_FILTERS) do
+		if source and source[k] ~= nil then
+			result[k] = source[k]
+		else
+			result[k] = defaultValue
+		end
 	end
 
-	return settings.filters
+	return result
+end
+
+function loadFilters(forceReload)
+	if cachedFilters and not forceReload then
+		return cachedFilters
+	end
+
+	local settings = g_settings.getNode("ImbuementTracker")
+
+	cachedFilters = cloneFilterTable(settings and settings.filters)
+
+	return cachedFilters
 end
 
 function saveFilters()
@@ -39,8 +63,10 @@ function applyFilters(filters)
 		return
 	end
 
+	cachedFilters = cloneFilterTable(filters)
+
 	g_settings.mergeNode("ImbuementTracker", {
-		filters = filters
+		filters = cachedFilters
 	})
 
 	local player = g_game.getLocalPlayer()
@@ -183,6 +209,8 @@ function terminate()
 		imbuementTrackerButton = nil
 	end
 
+	cachedFilters = nil
+
 	imbuementTracker:destroy()
 end
 
@@ -211,12 +239,24 @@ local function getTrackedItems(items)
 	local trackedItems = {}
 
 	for _, item in ipairs(items) do
-		if table.contains(IMBUEMENTTRACKER_SLOTS, item.slot) then
+		if TRACKED_SLOT_SET[item.slot] then
 			trackedItems[#trackedItems + 1] = item
 		end
 	end
 
 	return trackedItems
+end
+
+local function getTrackedItemKey(itemObj)
+	if not itemObj then
+		return nil
+	end
+
+	local id = itemObj:getId() or 0
+	local subType = itemObj.getSubType and itemObj:getSubType() or 0
+	local tier = itemObj.getTier and itemObj:getTier() or 0
+
+	return id .. ":" .. subType .. ":" .. tier
 end
 
 local function formatTooltipDuration(duration)
@@ -349,6 +389,12 @@ local function bindTrackedItemContextMenu(itemWidget, inventorySlot)
 end
 
 local function applySlotTooltip(widget, tooltip)
+	if widget._lastTooltip == tooltip then
+		return
+	end
+
+	widget._lastTooltip = tooltip
+
 	widget:setTooltip(tooltip)
 
 	widget.onHoverChange = onSlotHoverChange
@@ -362,38 +408,68 @@ end
 
 local function setImbuementSlotTooltip(slot, imbuementSlot)
 	local name = imbuementSlot.name or ""
-	local durationText = formatTooltipDuration(imbuementSlot.duration or 0)
+	local duration = imbuementSlot.duration or 0
+	local totalMinutes = math.floor(duration / 60)
+	local key = name .. "|" .. totalMinutes
+
+	if slot._lastTooltipKey == key then
+		return
+	end
+
+	slot._lastTooltipKey = key
+
+	local durationText = formatTooltipDuration(duration)
 
 	applySlotTooltip(slot, string.format("%s\n\n%s: %s", name, tr("Time remaining"), durationText))
 end
 
 local function setDuration(label, duration)
 	if duration == 0 then
-		label:setVisible(false)
+		if label._lastDurationKey ~= "hidden" then
+			label:setVisible(false)
+
+			label._lastDurationKey = "hidden"
+		end
 
 		return
 	end
 
 	local hours = math.floor(duration / 3600)
 	local minutes = math.floor(duration / 60 - hours * 60)
+	local color, text, font
 
 	if duration < 60 then
-		label:setColor("#d33c3c")
-		label:setText(string.format("%2.fs", duration))
+		color = "#d33c3c"
+		text = string.format("%2.fs", duration)
 	elseif duration < 3600 then
-		label:setColor("#d33c3c")
-		label:setText(string.format("%2.fm", minutes))
+		color = "#d33c3c"
+		text = string.format("%2.fm", minutes)
 	elseif duration < 10800 then
-		label:setColor("#f8db38")
-		label:setText(string.format("%dh%02d", hours, minutes))
-		label:setFont("Verdana Bold-11px-outline-compact")
+		color = "#f8db38"
+		text = string.format("%dh%02d", hours, minutes)
+		font = "Verdana Bold-11px-outline-compact"
 	else
-		label:setColor("#bfbfbf")
-		label:setText(string.format("%02.fh", hours))
-		label:setFont("Verdana Bold-11px-outline-compact")
+		color = "#bfbfbf"
+		text = string.format("%02.fh", hours)
+		font = "Verdana Bold-11px-outline-compact"
+	end
+
+	local key = color .. "|" .. text .. "|" .. (font or "")
+
+	if label._lastDurationKey == key then
+		return
+	end
+
+	label:setColor(color)
+	label:setText(text)
+
+	if font then
+		label:setFont(font)
 	end
 
 	label:setVisible(true)
+
+	label._lastDurationKey = key
 end
 
 local function computeMaxDuration(item)
@@ -496,6 +572,9 @@ local function addTrackedItem(item, parent, activeSlots, totalSlots)
 	trackedItem.item:setItem(item.item)
 	ItemsDatabase.setTier(trackedItem.item, trackedItem.item:getItem())
 	trackedItem.item:setVirtual(true)
+
+	trackedItem.itemKey = getTrackedItemKey(item.item)
+
 	bindTrackedItemContextMenu(trackedItem.item, item.slot)
 	buildSlots(trackedItem, activeSlots, totalSlots)
 
@@ -525,9 +604,15 @@ function onUpdateImbuementTracker(items)
 			if trackedItem and not trackedItem:isDestroyed() then
 				existingBySlot[invSlot] = nil
 
-				trackedItem.item:setItem(item.item)
-				ItemsDatabase.setTier(trackedItem.item, trackedItem.item:getItem())
-				trackedItem.item:setVirtual(true)
+				local itemKey = getTrackedItemKey(item.item)
+
+				if trackedItem.itemKey ~= itemKey then
+					trackedItem.item:setItem(item.item)
+					ItemsDatabase.setTier(trackedItem.item, trackedItem.item:getItem())
+					trackedItem.item:setVirtual(true)
+
+					trackedItem.itemKey = itemKey
+				end
 
 				if trackedItem.slotSig == sig then
 					refreshSlotDurations(trackedItem, activeSlots, totalSlots)
@@ -553,7 +638,9 @@ function onUpdateImbuementTracker(items)
 	end
 
 	for i = 1, #order do
-		contentsPanel:moveChildToIndex(order[i], i)
+		if contentsPanel:getChildIndex(order[i]) ~= i then
+			contentsPanel:moveChildToIndex(order[i], i)
+		end
 	end
 end
 
@@ -568,11 +655,13 @@ function onGameStart()
 				g_game.imbuementDurations(imbuementTrackerButton:isOn())
 			end
 		end)
-		loadFilters()
+		loadFilters(true)
 	end
 end
 
 function onGameEnd()
 	imbuementTracker.contentsPanel:destroyChildren()
 	saveFilters()
+
+	cachedFilters = nil
 end
