@@ -890,7 +890,7 @@ const TexturePtr& ThingType::getTexture(const int animationPhase)
         }
 
         auto action = [this] {
-            for (int_fast8_t i = -1; ++i < m_animationPhases;)
+            for (int i = 0; i < m_animationPhases; ++i)
                 loadTexture(i);
             m_loading.store(false, std::memory_order_release);
         };
@@ -1268,7 +1268,9 @@ int ThingType::getExactHeight()
     if (m_exactHeight != 0)
         return m_exactHeight;
 
-    getTexture(0);
+    if (m_textureData.empty() || !getTexture(0) || m_textureData[0].pos.empty())
+        return 0;
+
     const int frameIndex = getTextureIndex(0, 0, 0, 0);
 
     const auto& textureDataPos = m_textureData[0].pos[frameIndex];

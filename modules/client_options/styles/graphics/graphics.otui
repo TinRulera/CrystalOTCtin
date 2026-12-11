@@ -65,16 +65,6 @@ UIWidget
     color: #c0c0c0
     font: $var-cip-font-lowspace
 
-  QtComboBox
-    id: spriteQuality
-    visible: false
-    width: 200
-    anchors.left: antialiasingMode.left
-    anchors.top: antialiasingMode.bottom
-    margin-top: 6
-    mouse-scroll: false
-    !tooltip: tr('Classic or HD sprites. Changes take effect after restarting the client.')
-
   Button
     id: activateClassicSprites
     !text: tr('Classic 32')

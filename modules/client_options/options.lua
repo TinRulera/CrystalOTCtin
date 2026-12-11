@@ -613,17 +613,6 @@ local function setupComboBox()
 	local hdButton = panels.graphicsPanel:recursiveGetChildById("activateHdSprites")
 	if classicButton then classicButton.onClick = function() activateSpriteMode(false) end end
 	if hdButton then hdButton.onClick = function() activateSpriteMode(true) end end
-	local spriteQuality = panels.graphicsPanel:recursiveGetChildById("spriteQuality")
-	if spriteQuality then
-		spriteQuality:addOption(tr("Classic (32px)"), 1)
-		spriteQuality:addOption(tr("HD (128px)"), 2)
-		local enabled = g_gameConfig.isHdSprites()
-		if g_configs.getSettings():exists("hdSprites") then
-			enabled = (g_configs.getSettings():getValue("hdSprites") == "true" or g_configs.getSettings():getValue("hdSprites") == "1")
-		end
-		spriteQuality:setCurrentOptionByData(enabled and 2 or 1)
-
-	end
 	local graphicsEngineCombobox = panels.graphicsPanel:recursiveGetChildById("graphicsEngine")
 	local antialiasingModeCombobox = panels.graphicsPanel:recursiveGetChildById("antialiasingMode")
 	local framesRarityCombobox = panels.interface:recursiveGetChildById("frames")
@@ -2338,20 +2327,6 @@ end
 -- when the settings are confirmed. Nil = the selection has not been touched since the last confirmation.
 pendingRenderBackendFrom = nil
 
-local function commitSpriteQuality(forcedMode)
-	local combo = panels.graphicsPanel:recursiveGetChildById("spriteQuality")
-	local selected = combo and combo:getCurrentOption()
-	if forcedMode == nil and not selected then return false end
-	local enabled = forcedMode
-	if enabled == nil then enabled = selected.data == 2 end
-	local settings = g_configs.getSettings()
-	settings:setValue("hdSprites", enabled and "true" or "false")
-	settings:setValue("hdSharpness", "100")
-	settings:save()
-	g_logger.info("HD sprites saved: " .. tostring(enabled))
-	return enabled ~= g_gameConfig.isHdSprites()
-end
-
 local function commitRenderBackendChange(spriteRestart, spritesOnly)
 	local from = not spritesOnly and pendingRenderBackendFrom or nil
 
@@ -2404,15 +2379,15 @@ local function commitRenderBackendChange(spriteRestart, spritesOnly)
 end
 
 function activateSpriteMode(enabled)
-	local combo = panels.graphicsPanel:recursiveGetChildById("spriteQuality")
-	if not combo then return end
-	combo:setCurrentOptionByData(enabled and 2 or 1)
-	commitRenderBackendChange(commitSpriteQuality(enabled), true)
+	local settings = g_configs.getSettings()
+	settings:setValue("hdSprites", enabled and "true" or "false")
+	settings:save()
+	commitRenderBackendChange(enabled ~= g_gameConfig.isHdSprites(), true)
 end
 
 function applyOptions()
 	commitDeferredOptions()
-	commitRenderBackendChange(commitSpriteQuality())
+	commitRenderBackendChange(false)
 
 	if applyChangedOptions then
 		applyChangedOptions()
@@ -2424,7 +2399,7 @@ end
 
 function okOptions()
 	commitDeferredOptions()
-	commitRenderBackendChange(commitSpriteQuality())
+	commitRenderBackendChange(false)
 
 	if applyChangedOptions then
 		applyChangedOptions()
@@ -2443,13 +2418,6 @@ function cancelOptions()
 	-- Cancelling: we do not save the backend and do not restart. The list value itself reverts
 	-- together with the rest of the deferred settings.
 	pendingRenderBackendFrom = nil
-	local combo = panels.graphicsPanel:recursiveGetChildById("spriteQuality")
-	if combo then
-		local enabled = g_gameConfig.isHdSprites()
-		if g_configs.getSettings():exists("hdSprites") then enabled = (g_configs.getSettings():getValue("hdSprites") == "true" or g_configs.getSettings():getValue("hdSprites") == "1") end
-		combo:setCurrentOptionByData(enabled and 2 or 1)
-	end
-
 	revertDeferredOptions()
 
 	if revertKeybindChanges then
