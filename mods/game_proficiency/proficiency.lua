@@ -305,11 +305,30 @@ function hide()
 	WeaponProficiency.window:hide()
 end
 
+local function resolveItemThingType(item)
+	if not item then
+		return nil
+	end
+
+	if item.getThingType then
+		return item:getThingType()
+	end
+
+	if g_things and g_things.getThingType and item.getId then
+		return g_things.getThingType(item:getId(), ThingCategoryItem)
+	end
+
+	return nil
+end
+
 function getUnknownMarketCategory(itemOrType)
 	local thingType = itemOrType
 	local proficiencyId
 
-	if itemOrType.getThingType then
+	if itemOrType.isItem and itemOrType:isItem() then
+		thingType = resolveItemThingType(itemOrType)
+		proficiencyId = itemOrType:getProficiencyId()
+	elseif itemOrType.getThingType then
 		thingType = itemOrType:getThingType()
 		proficiencyId = itemOrType:getProficiencyId()
 	elseif itemOrType.getProficiencyId then
@@ -495,7 +514,7 @@ function onWeaponProficiency(itemId, experience, perks, marketCategory, modifier
 
 	local hand = modules.game_inventory.getWeaponProficiencyHandItem()
 	if hand and hand:getId() == itemId then
-		local thingType = hand:getThingType()
+		local thingType = resolveItemThingType(hand)
 		if thingType then
 			local realHighlight = WeaponProficiency:hasUnusedPerk(itemId, thingType)
 			modules.game_interface.StatsBar.onUpdateProficiencyData(WeaponProficiency.cacheList[itemId], realHighlight, thingType)
@@ -589,7 +608,7 @@ function WeaponProficiency:hasUnusedPerk(itemId, thingType)
 		local hand = modules.game_inventory and modules.game_inventory.getWeaponProficiencyHandItem and modules.game_inventory.getWeaponProficiencyHandItem()
 		if hand and hand:getId() == itemId then
 			profId = hand:getProficiencyId()
-			thingType = thingType or hand:getThingType()
+			thingType = thingType or resolveItemThingType(hand)
 		end
 	end
 
@@ -1778,9 +1797,11 @@ function WeaponProficiency:onApplyChanges(button, targetItem)
 
 	local hand = modules.game_inventory and modules.game_inventory.getWeaponProficiencyHandItem and modules.game_inventory.getWeaponProficiencyHandItem()
 	if hand and hand:getId() == clientId and modules.game_interface and modules.game_interface.StatsBar then
-		local thingType = hand:getThingType()
-		local realHighlight = self:hasUnusedPerk(clientId, thingType)
-		modules.game_interface.StatsBar.onUpdateProficiencyData(self.cacheList[clientId], realHighlight, thingType)
+		local thingType = resolveItemThingType(hand)
+		if thingType then
+			local realHighlight = self:hasUnusedPerk(clientId, thingType)
+			modules.game_interface.StatsBar.onUpdateProficiencyData(self.cacheList[clientId], realHighlight, thingType)
+		end
 	end
 
 	if button and (button == self.okButton or (button.getId and button:getId() == "ok")) then

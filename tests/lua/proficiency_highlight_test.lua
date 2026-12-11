@@ -36,13 +36,24 @@ end
 
 local thingTypes = { [ITEM] = makeThingType(ITEM), [OTHER_ITEM] = makeThingType(OTHER_ITEM) }
 
+ThingCategoryItem = 0
+
 local function makeHand(id)
     return {
         getId = function() return id end,
         getProficiencyId = function() return 7 end,
-        getThingType = function() return thingTypes[id] end,
+        isItem = function() return true end,
     }
 end
+
+g_things = {
+    getThingType = function(id, category)
+        if category == ThingCategoryItem then
+            return thingTypes[id]
+        end
+        return nil
+    end
+}
 
 local handItem
 local requests = {}
@@ -170,5 +181,11 @@ check("8: requested once experience exists", #requests, 1)
 reset()
 check("9: no cache entry, no request", WeaponProficiency:requestPerksIfUnknown(ITEM), false)
 check("9: nothing sent", #requests, 0)
+
+-- 10. hasUnusedPerk resolves ThingType via g_things.getThingType when called with nil thingType.
+reset()
+handItem = makeHand(ITEM)
+onWeaponProficiency(ITEM, 150, {}, 20, {})
+check("10: hasUnusedPerk without thingType arg uses g_things", WeaponProficiency:hasUnusedPerk(ITEM, nil), true)
 
 print("proficiency_highlight_test: ok")

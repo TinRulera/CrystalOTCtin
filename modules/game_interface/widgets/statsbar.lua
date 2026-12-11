@@ -2389,7 +2389,7 @@ function StatsBar.syncProficiencyHighlightWithHandWeapon()
 			proficiency:requestPerksIfUnknown(hid)
 		end
 
-		local thingType = hand:getThingType()
+		local thingType = g_things and g_things.getThingType and g_things.getThingType(hid, ThingCategoryItem) or nil
 		if thingType then
 			local unused = proficiency:hasUnusedPerk(hid, thingType)
 			if unused ~= proficiencyPerkHighlightActive then
