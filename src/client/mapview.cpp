@@ -46,6 +46,7 @@
 
 MapView::MapView() : m_lightView(std::make_unique<LightView>(Size())), m_pool(g_drawPool.get(DrawPoolType::MAP))
 {
+    m_hdRendering = g_window.getActiveRenderBackend() == "DirectX 11 HD";
     m_floors.resize(g_gameConfig.getMapMaxZ() + 1);
     m_floorThreads.resize(g_asyncDispatcher.get_thread_count());
     for (auto& thread : m_floorThreads)
@@ -463,7 +464,10 @@ void MapView::updateRect(const Rect& rect) {
     if (m_posInfo.rect != rect || m_updateMapPosInfo) {
         m_updateMapPosInfo = false;
 
+        const bool resized = rect.size() != m_posInfo.rect.size();
         m_posInfo.rect = rect;
+        if (m_hdRendering && resized && getRenderScale(m_visibleDimension) != m_posInfo.scaleFactor)
+            updateGeometry(m_visibleDimension);
         m_posInfo.srcRect = calcFramebufferSource(rect.size());
         m_posInfo.drawOffset = m_posInfo.srcRect.topLeft();
         m_posInfo.horizontalStretchFactor = rect.width() / static_cast<float>(m_posInfo.srcRect.width());
@@ -480,34 +484,55 @@ void MapView::updateRect(const Rect& rect) {
     }
 }
 
-void MapView::updateGeometry(const Size& visibleDimension)
+// Adapted from NextGen-OTC's getIdealRenderScale. Keep a small dead band
+// around the current multiple so dragging a splitter does not churn textures.
+float MapView::getRenderScale(const Size& visibleDimension) const
 {
-    float scaleFactor = m_antiAliasingMode == Otc::ANTIALIASING_SMOOTH_RETRO ? 2.f : 1.f;
-
-    auto maxAwareRange = std::max<size_t>(visibleDimension.width(), visibleDimension.height());
-
-    const auto optimize = maxAwareRange > 115;
-
-    m_pool->agroup(optimize);
-    m_drawCoveredThings = !optimize;
-    m_multithreading = optimize;
-    while (maxAwareRange > 100) {
-        maxAwareRange /= 2;
-        scaleFactor /= 2;
+    float scale = m_antiAliasingMode == Otc::ANTIALIASING_SMOOTH_RETRO ? 2.f : 1.f;
+    const auto spriteSize = g_gameConfig.getSpriteSize();
+    const int nativeWidth = visibleDimension.width() * spriteSize;
+    if (m_hdRendering && nativeWidth > 0) {
+        scale = 2.f;
+        if (!m_posInfo.rect.isEmpty()) {
+            const float ratio = m_posInfo.rect.width() / static_cast<float>(nativeWidth);
+            const float applied = m_posInfo.scaleFactor;
+            if (applied >= 2.f && std::abs(ratio * 2.f - applied) <= 1.1f)
+                scale = applied;
+            else
+                scale = std::clamp(std::round(ratio) * 2.f, 2.f, 4.f);
+        }
     }
 
-    m_pool->setScaleFactor(scaleFactor);
+    auto extent = std::max(visibleDimension.width(), visibleDimension.height());
+    for (auto range = extent; range > 100; range /= 2)
+        scale /= 2.f;
 
-    m_posInfo.scaleFactor = scaleFactor;
+    if (m_hdRendering) {
+        const int limit = g_graphics.getMaxTextureSize();
+        while (scale > 1.f && (extent + 3) * static_cast<int>(spriteSize * scale) > limit)
+            scale = std::max(1.f, scale - 1.f);
+    }
+    return scale;
+}
 
-    const uint16_t tileSize = g_gameConfig.getSpriteSize() * m_pool->getScaleFactor();
-    const auto& drawDimension = visibleDimension + 3;
-    const auto& bufferSize = drawDimension * tileSize;
+void MapView::updateGeometry(const Size& visibleDimension)
+{
+    const float scaleFactor = getRenderScale(visibleDimension);
+    const auto drawDimension = visibleDimension + 3;
+    const uint16_t tileSize = g_gameConfig.getSpriteSize() * scaleFactor;
+    const auto bufferSize = drawDimension * tileSize;
 
     if (bufferSize.width() > g_graphics.getMaxTextureSize() || bufferSize.height() > g_graphics.getMaxTextureSize()) {
         g_logger.traceError("reached max zoom out");
         return;
     }
+
+    const bool optimize = std::max(visibleDimension.width(), visibleDimension.height()) > 115;
+    m_pool->agroup(optimize);
+    m_drawCoveredThings = !optimize;
+    m_multithreading = optimize;
+    m_pool->setScaleFactor(scaleFactor);
+    m_posInfo.scaleFactor = scaleFactor;
 
     m_visibleDimension = visibleDimension;
     m_drawDimension = drawDimension;
@@ -524,7 +549,8 @@ void MapView::updateGeometry(const Size& visibleDimension)
     }
 
     g_mainDispatcher.addEvent([this, bufferSize] {
-        m_pool->getFrameBuffer()->resize(bufferSize);
+        if (m_pool->getFrameBuffer()->resize(bufferSize))
+            m_pool->repaint();
     });
 
     const uint8_t left = std::min<uint8_t>(g_map.getAwareRange().left, (m_drawDimension.width() / 2) - 1);
@@ -730,7 +756,7 @@ void MapView::setAntiAliasingMode(const Otc::AntialiasingMode mode)
     m_antiAliasingMode = mode;
 
     g_mainDispatcher.addEvent([=, this] {
-        m_pool->getFrameBuffer()->setSmooth(mode != Otc::ANTIALIASING_DISABLED);
+        m_pool->getFrameBuffer()->setSmooth(m_hdRendering || mode != Otc::ANTIALIASING_DISABLED);
     });
 
     updateGeometry(m_visibleDimension);

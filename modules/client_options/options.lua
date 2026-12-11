@@ -240,19 +240,22 @@ local GRAPHICS_ENGINE_LABELS = {
 	[0] = "(auto-select)",
 	"DirectX 11",
 	"OpenGL",
-	"Vulkan (experimental)"
+	"Vulkan (experimental)",
+	"DirectX 11 HD"
 }
 local GRAPHICS_ENGINE_BACKENDS = {
 	[0] = "auto",
 	"d3d11",
 	"opengl",
-	"vulkan"
+	"vulkan",
+	"d3d11-hd"
 }
 local GRAPHICS_ENGINE_DISPLAY_NAMES = {
 	[0] = "DirectX 11",
 	"DirectX 11",
 	"OpenGL",
-	"Vulkan"
+	"Vulkan",
+	"DirectX 11 HD"
 }
 
 local function graphicsEngineIndexOf(backend)
@@ -753,7 +756,15 @@ local function setupComboBox()
 	if graphicsEngineCombobox then
 		-- Vulkan is our own renderer (under construction). The choice is saved to config.ini as
 		-- renderBackend, because the engine reads it at STARTUP - the change requires a client restart.
-		for index = 0, #GRAPHICS_ENGINE_LABELS do
+		local isWindows = g_app.getOs() == "windows"
+		local hd = panels.graphicsPanel:recursiveGetChildById("hdButton")
+		local classic = panels.graphicsPanel:recursiveGetChildById("classicButton")
+		hd:setVisible(isWindows)
+		classic:setVisible(isWindows)
+		hd.onClick = function() graphicsEngineCombobox:setCurrentOptionByData(4) end
+		classic.onClick = function() graphicsEngineCombobox:setCurrentOptionByData(1) end
+
+		for index = 0, isWindows and #GRAPHICS_ENGINE_LABELS or 3 do
 			graphicsEngineCombobox:addOption(GRAPHICS_ENGINE_LABELS[index], index)
 		end
 
@@ -2411,6 +2422,9 @@ function cancelOptions()
 
 	-- Cancelling: we do not save the backend and do not restart. The list value itself reverts
 	-- together with the rest of the deferred settings.
+	if pendingRenderBackendFrom ~= nil then
+		setOption("graphicsEngine", pendingRenderBackendFrom, true)
+	end
 	pendingRenderBackendFrom = nil
 
 	revertDeferredOptions()

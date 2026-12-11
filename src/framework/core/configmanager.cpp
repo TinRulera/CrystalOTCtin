@@ -121,7 +121,7 @@ std::string ConfigManager::normalizeRenderBackend(const std::string& backend)
     stdext::trim(value);
     std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 
-    if (value == "d3d11" || value == "opengl" || value == "vulkan")
+    if (value == "d3d11" || value == "d3d11-hd" || value == "opengl" || value == "vulkan")
         return value;
     return "auto";
 }

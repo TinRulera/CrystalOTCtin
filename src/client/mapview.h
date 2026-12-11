@@ -44,7 +44,7 @@ public:
     uint8_t getLockedFirstVisibleFloor() const { return m_lockedFirstVisibleFloor; }
     uint8_t getCachedFirstVisibleFloor() const { return m_cachedFirstVisibleFloor; }
     uint8_t getCachedLastVisibleFloor() const { return m_cachedLastVisibleFloor; }
-    uint8_t getTileSize() const { return m_tileSize; }
+    uint16_t getTileSize() const { return m_tileSize; }
 
     void lockFirstVisibleFloor(uint8_t firstVisibleFloor);
     void unlockFirstVisibleFloor();
@@ -199,6 +199,7 @@ private:
 
     void updateLight();
     void updateViewportDirectionCache();
+    float getRenderScale(const Size& visibleDimension) const;
     void updateGeometry(const Size& visibleDimension);
     void updateVisibleTiles();
     void updateRect(const Rect& rect);
@@ -246,6 +247,7 @@ private:
     uint8_t m_floorMin{ 0 };
     uint8_t m_floorMax{ 0 };
 
+    bool m_hdRendering{ false };
     uint16_t m_tileSize{ 0 };
     uint16_t m_floorFading = 500;
 
@@ -317,7 +319,7 @@ private:
     LightViewPtr m_lightView;
     CreaturePtr m_followingCreature;
 
-    MapPosInfo m_posInfo;
+    MapPosInfo m_posInfo{};
     Otc::FloorViewMode m_floorViewMode{ Otc::NORMAL };
 
     Timer m_fadeTimer;

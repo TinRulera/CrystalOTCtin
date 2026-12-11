@@ -463,7 +463,10 @@ void WIN32Window::internalCreateGLContext()
     bool created = false;
     for (const int platformType : order) {
         if (tryCreateEGLContext(platformType)) {
-            setActiveRenderBackend(platformType != 0 ? anglePlatformName(platformType) : "DirectX (ANGLE default)");
+            if (requested == "d3d11-hd" && platformType == EGL_PLATFORM_ANGLE_TYPE_D3D11_ANGLE)
+                setActiveRenderBackend("DirectX 11 HD");
+            else
+                setActiveRenderBackend(platformType != 0 ? anglePlatformName(platformType) : "DirectX (ANGLE default)");
             created = true;
             break;
         }
@@ -505,7 +508,7 @@ void WIN32Window::internalCreateGLContext()
 
     // desktop OpenGL build (no ANGLE): DirectX is not available here
     const std::string& requested = g_configs.getPublicConfig().graphics.renderBackend;
-    if (requested == "d3d11")
+    if (requested == "d3d11" || requested == "d3d11-hd")
         g_logger.warning("[graphics] DirectX 11 is not available in this build, using OpenGL");
     setActiveRenderBackend("OpenGL");
 #endif

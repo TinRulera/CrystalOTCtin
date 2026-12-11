@@ -20,6 +20,24 @@ UIWidget
     anchors.left: prev.right
     mouse-scroll: false
 
+  QtButton
+    id: classicButton
+    !text: tr('Classic')
+    size: 55 21
+    anchors.left: graphicsEngine.right
+    anchors.verticalCenter: graphicsEngine.verticalCenter
+    margin-left: 5
+    !tooltip: tr('Select standard DirectX 11 rendering.')
+
+  QtButton
+    id: hdButton
+    text: HD
+    size: 40 21
+    anchors.left: classicButton.right
+    anchors.verticalCenter: graphicsEngine.verticalCenter
+    margin-left: 3
+    !tooltip: tr('Select DirectX 11 with adaptive map supersampling. Apply to restart.')
+
   UIWidget
     id: graphicsEngineHelp
     image-source: /images/icons/show_gui_help_grey

@@ -33,6 +33,7 @@ struct GraphicsConfig
     // Render backend chosen in config.ini / graphics options:
     //   "auto"   - DirectX 11 on Windows, OpenGL if that fails (default)
     //   "d3d11"  - ANGLE on Direct3D 11 (Windows)
+    //   "d3d11-hd" - Direct3D 11 with adaptive map supersampling
     //   "opengl" - ANGLE on the desktop OpenGL driver (Windows), plain OpenGL elsewhere
     //   "vulkan" - own Vulkan renderer (experimental, Windows), falls back to "auto"
     // The old value "gl" and unknown values are read as "auto".
