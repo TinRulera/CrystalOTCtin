@@ -38,6 +38,10 @@ public:
     void setId(const uint16_t id) { m_id = id; }
     void setAuxId(const uint16_t id) { m_auxId = id; }
     void setMount(const uint16_t mount) { m_mount = mount; }
+    void setMountHead(uint8_t color) { m_mountHead = color; }
+    void setMountBody(uint8_t color) { m_mountBody = color; }
+    void setMountLegs(uint8_t color) { m_mountLegs = color; }
+    void setMountFeet(uint8_t color) { m_mountFeet = color; }
     void setFamiliar(const uint16_t familiar) { m_familiar = familiar; }
     void setWing(const uint16_t Wing) { m_wing = Wing; }
     void setAura(const uint16_t Aura) { m_aura = Aura; }
@@ -58,6 +62,10 @@ public:
     uint16_t getId() const { return m_id; }
     uint16_t getAuxId() const { return m_auxId; }
     uint16_t getMount() const { return m_mount; }
+    uint8_t getMountHead() const { return m_mountHead; }
+    uint8_t getMountBody() const { return m_mountBody; }
+    uint8_t getMountLegs() const { return m_mountLegs; }
+    uint8_t getMountFeet() const { return m_mountFeet; }
     uint16_t getFamiliar() const { return m_familiar; }
     uint16_t getWing() const { return m_wing; }
     uint16_t getAura() const { return m_aura; }
@@ -95,6 +103,10 @@ public:
             m_feet == other.m_feet &&
             m_addons == other.m_addons &&
             m_mount == other.m_mount &&
+            m_mountHead == other.m_mountHead &&
+            m_mountBody == other.m_mountBody &&
+            m_mountLegs == other.m_mountLegs &&
+            m_mountFeet == other.m_mountFeet &&
             m_familiar == other.m_familiar &&
             m_wing == other.m_wing &&
             m_aura == other.m_aura &&
@@ -122,6 +134,10 @@ private:
     uint8_t m_legs{ 0 };
     uint8_t m_feet{ 0 };
     uint8_t m_addons{ 0 };
+    uint8_t m_mountHead{ 0 };
+    uint8_t m_mountBody{ 0 };
+    uint8_t m_mountLegs{ 0 };
+    uint8_t m_mountFeet{ 0 };
 
     Color m_headColor{ Color::white };
     Color m_bodyColor{ Color::white };

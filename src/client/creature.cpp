@@ -154,7 +154,7 @@ void Creature::draw(const Rect& destRect, const uint8_t size, const bool center,
     int fbSize = autoFit ? std::max<int>(nativeSize, baseSprite) : tileCount * baseSprite;
     const Size outputSize = size > 0 ? Size(size) : destRect.size();
     const bool enlargedHdPreview = g_gameConfig.isHdSprites() &&
-        std::max(outputSize.width(), outputSize.height()) > fbSize;
+        std::max(outputSize.width(), outputSize.height()) >= fbSize;
 
     Point anchor = center
         ? Point((fbSize - nativeSize) / 2 + (nativeSize - baseSprite))
@@ -162,8 +162,8 @@ void Creature::draw(const Rect& destRect, const uint8_t size, const bool center,
 
     if (enlargedHdPreview && m_outfit.isCreature()) {
         auto frameSize = getSize() * baseSprite;
-        if (m_outfit.hasMount()) {
-            const auto mountSize = getMountThingType()->getSize() * baseSprite;
+        if (auto* mountType = m_outfit.hasMount() ? getMountThingType() : nullptr) {
+            const auto mountSize = mountType->getSize() * baseSprite;
             frameSize.setWidth(std::max(frameSize.width(), mountSize.width()));
             frameSize.setHeight(std::max(frameSize.height(), mountSize.height()));
         }
@@ -435,17 +435,26 @@ void Creature::internalDraw(Point dest, const Color& color)
         // outfit is a real creature
         if (m_outfit.isCreature()) {
             Point riderDest = dest;
-            if (m_outfit.hasMount()) {
+            if (auto* mountType = m_outfit.hasMount() ? getMountThingType() : nullptr) {
                 if (!replaceColorShader && hasMountShader()) {
-                    g_drawPool.setShaderProgram(g_shaders.getShaderById(m_mountShaderId), true/*, [this]()-> void {
-                        m_mountShader->bind();
-                        m_mountShader->setUniformValue(ShaderManager::MOUNT_ID_UNIFORM, m_outfit.getMount());
-                    }*/);
+                    g_drawPool.setShaderProgram(g_shaders.getShaderById(m_mountShaderId), true);
                 }
-                getMountThingType()->draw(dest, 0, m_numPatternX, 0, 0, getCurrentAnimationPhase(true), color);
+
+                const int direction = m_numPatternX % std::max(1, mountType->getNumPatternX());
+                const int phase = getCurrentAnimationPhase(true);
+                mountType->draw(dest, 0, direction, 0, 0, phase, color);
+
+                if (m_drawOutfitColor && !replaceColorShader && mountType->getLayers() > 1) {
+                    g_drawPool.setCompositionMode(CompositionMode::MULTIPLY);
+                    mountType->draw(dest, SpriteMaskYellow, direction, 0, 0, phase, Outfit::getColor(m_outfit.getMountHead()));
+                    mountType->draw(dest, SpriteMaskRed, direction, 0, 0, phase, Outfit::getColor(m_outfit.getMountBody()));
+                    mountType->draw(dest, SpriteMaskGreen, direction, 0, 0, phase, Outfit::getColor(m_outfit.getMountLegs()));
+                    mountType->draw(dest, SpriteMaskBlue, direction, 0, 0, phase, Outfit::getColor(m_outfit.getMountFeet()));
+                    g_drawPool.resetCompositionMode();
+                }
 
                 if (const auto& datType = getThingType()) {
-                    riderDest += (datType->getDisplacement() - getMountThingType()->getDisplacement()) * g_drawPool.getScaleFactor();
+                    riderDest += (datType->getDisplacement() - mountType->getDisplacement()) * g_drawPool.getScaleFactor();
                 }
             }
 
@@ -453,6 +462,9 @@ void Creature::internalDraw(Point dest, const Color& color)
             const bool useFramebuffer = !replaceColorShader && hasShader() && g_shaders.getShaderById(m_shaderId)->useFramebuffer();
 
             const auto& drawCreature = [&](const Point& dest) {
+                if (!m_drawOutfitLayers)
+                    return;
+
                 // yPattern => creature addon
                 for (int yPattern = 0; yPattern < getNumPatternY(); ++yPattern) {
                     // continue if we dont have this addon
@@ -724,7 +736,8 @@ void Creature::updateWalkAnimation()
     if (!m_outfit.isCreature())
         return;
 
-    int footAnimPhases = m_outfit.hasMount() ? getMountThingType()->getAnimationPhases() : getAnimationPhases();
+    auto* mountType = getMountThingType();
+    int footAnimPhases = mountType ? mountType->getAnimationPhases() : getAnimationPhases();
     if (!g_game.getFeature(Otc::GameEnhancedAnimations) && footAnimPhases > 2) {
         --footAnimPhases;
     }
@@ -918,8 +931,9 @@ void Creature::terminateWalk()
 
     const uint16_t visualStepDurationMs = getStepDuration(true);
     if (visualStepDurationMs > 0 && m_walkTimer.ticksElapsed() <= visualStepDurationMs + g_game.getServerBeat()) {
+        auto* mountType = m_outfit.isCreature() ? getMountThingType() : nullptr;
         int footAnimPhases = m_outfit.isCreature()
-            ? (m_outfit.hasMount() ? getMountThingType()->getAnimationPhases() : getAnimationPhases())
+            ? (mountType ? mountType->getAnimationPhases() : getAnimationPhases())
             : 0;
         if (!g_game.getFeature(Otc::GameEnhancedAnimations) && footAnimPhases > 2) {
             --footAnimPhases;
@@ -1278,8 +1292,8 @@ int Creature::getDisplacementX() const
     if (m_outfit.isItem())
         return 0;
 
-    if (m_outfit.hasMount())
-        return getMountThingType()->getDisplacementX();
+    if (auto* mountType = getMountThingType())
+        return mountType->getDisplacementX();
 
     return Thing::getDisplacementX();
 }
@@ -1292,8 +1306,8 @@ int Creature::getDisplacementY() const
     if (m_outfit.isItem())
         return 0;
 
-    if (m_outfit.hasMount())
-        return getMountThingType()->getDisplacementY();
+    if (auto* mountType = getMountThingType())
+        return mountType->getDisplacementY();
 
     return Thing::getDisplacementY();
 }

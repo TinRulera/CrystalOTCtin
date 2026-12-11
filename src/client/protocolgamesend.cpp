@@ -899,10 +899,10 @@ void ProtocolGame::sendChangeOutfit(const Outfit& outfit)
     if (g_game.getFeature(Otc::GamePlayerMounts)) {
         msg->addU16(outfit.getMount());
         if (g_game.getClientVersion() >= 1281) {
-            msg->addU8(0x00);
-            msg->addU8(0x00);
-            msg->addU8(0x00);
-            msg->addU8(0x00);
+            msg->addU8(outfit.getMountHead());
+            msg->addU8(outfit.getMountBody());
+            msg->addU8(outfit.getMountLegs());
+            msg->addU8(outfit.getMountFeet());
         }
     }
 

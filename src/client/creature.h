@@ -97,6 +97,7 @@ public:
     virtual void stopWalk();
 
     bool isDrawingOutfitColor() const { return m_drawOutfitColor; }
+    void setDrawOutfitLayers(bool draw) { m_drawOutfitLayers = draw; }
     void setDrawOutfitColor(const bool draw) { m_drawOutfitColor = draw; }
 
     int getDisplacementX() const override;
@@ -367,6 +368,7 @@ private:
 
     bool m_removed{ true };
     bool m_drawOutfitColor{ true };
+    bool m_drawOutfitLayers{ true };
     bool m_showShieldTexture{ true };
     Rect m_skullTextureClip;
     Rect m_shieldTextureClip;
