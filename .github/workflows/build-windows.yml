@@ -216,7 +216,7 @@ jobs:
       - name: Upload executable artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CrystalOTC-windows-${{ matrix.configuration }}
+          name: CrystalOTC-HD128-windows-${{ matrix.configuration }}
           path: ${{ github.workspace }}/artifacts
 
       - name: Compiler cache statistics
@@ -264,7 +264,7 @@ jobs:
       - name: Download build artifact
         uses: actions/download-artifact@v4
         with:
-          name: CrystalOTC-windows-release
+          name: CrystalOTC-HD128-windows-release
           path: artifacts
 
       - name: Zip binaries
