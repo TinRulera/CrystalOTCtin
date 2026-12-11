@@ -155,8 +155,7 @@ void ThingType::unserializeAppearance(const uint16_t clientId, const ThingCatego
         }
 
         // When frame groups have different pattern dimensions (e.g. idle patternX=1 vs moving patternX=4),
-        // the sprite index formula breaks. Remap all groups to the maximum dimensions found across
-        // all frame groups: smaller groups repeat their sprites, larger groups are never truncated.
+        // the sprite index formula breaks. Expand the grid without inventing addon or mask sprites.
         if (fgInfos.size() > 1) {
             int tgtX = 1, tgtY = 1, tgtZ = 1, tgtL = 1;
             for (const auto& fg : fgInfos) {
@@ -186,6 +185,10 @@ void ThingType::unserializeAppearance(const uint16_t clientId, const ThingCatego
                             for (int y = 0; y < tgtY; ++y) {
                                 for (int x = 0; x < tgtX; ++x) {
                                     for (int l = 0; l < tgtL; ++l) {
+                                        if (m_category == ThingCategoryCreature && (y >= fg.numPatternY || l >= fg.layers)) {
+                                            m_spritesIndex.push_back(0);
+                                            continue;
+                                        }
                                         const int srcX = std::min(x, fg.numPatternX - 1);
                                         const int srcY = std::min(y, fg.numPatternY - 1);
                                         const int srcZ = std::min(z, fg.numPatternZ - 1);
@@ -939,36 +942,39 @@ void ThingType::loadTexture(const int animationPhase)
                         if (protobufSupported) {
                             const uint32_t spriteIndex = getSpriteIndex(-1, -1, spriteMask ? 1 : l, x, y, z, animationPhase);
                             auto spriteId = m_spritesIndex[spriteIndex];
+                            // Zero denotes an empty layer. Keep its frame metadata for the HD atlas.
                             bool isLoading = false;
-                            const auto& spriteImage = g_sprites.getSpriteImage(spriteId, isLoading);
+                            const auto spriteImage = spriteId ? g_sprites.getSpriteImage(spriteId, isLoading) : nullptr;
 
                             if (isLoading)
                                 return;
 
-                            if (!spriteImage) {
+                            if (spriteId && !spriteImage) {
                                 g_logger.error("Failed to fetch sprite id {} for thing {} ({}, {}), layer {}, pattern {}x{}x{}, frame {}", spriteId, m_name, m_id, categoryName(m_category), l, x, y, z, animationPhase);
                                 return;
                             }
 
-                            const Size frameSize = m_size * g_gameConfig.getSpriteSize();
-                            if (spriteImage->getWidth() > frameSize.width() || spriteImage->getHeight() > frameSize.height()) {
-                                g_logger.error("Sprite {} exceeds the frame size for appearance {}", spriteId, m_id);
-                                return;
-                            }
+                            if (spriteImage) {
+                                const int tileSize = g_gameConfig.getSpriteSize();
+                                const Size frameSize = m_size * tileSize;
+                                const Size spriteSize = spriteImage->getSize();
+                                if (spriteSize.width() > frameSize.width() || spriteSize.height() > frameSize.height()) {
+                                    g_logger.error("Sprite {} exceeds the frame size for appearance {}", spriteId, m_id);
+                                    return;
+                                }
 
-                            // verifies that the first block in the lower right corner is transparent.
-                            if (!spriteImage || spriteImage->hasTransparentPixel()) {
+                                if (spriteMask)
+                                    spriteImage->overwriteMask(maskColors[l - 1]);
+
+                                if (spriteMask || spriteImage->hasTransparentPixel() || spriteSize != frameSize)
+                                    fullImage->setTransparentPixel(true);
+
+                                const Point spritePos(frameSize.width() - spriteSize.width(),
+                                                      frameSize.height() - spriteSize.height());
+                                fullImage->blit(framePos + spritePos, spriteImage);
+                            } else {
                                 fullImage->setTransparentPixel(true);
                             }
-
-                            if (spriteMask) {
-                                spriteImage->overwriteMask(maskColors[(l - 1)]);
-                            }
-
-                            auto spriteSize = spriteImage->getSize() / g_gameConfig.getSpriteSize();
-
-                            const Point& spritePos = Point(m_size.width() - spriteSize.width(), m_size.height() - spriteSize.height()) * g_gameConfig.getSpriteSize();
-                            fullImage->blit(framePos + spritePos, spriteImage);
                         } else {
                             for (int h = 0; h < m_size.height(); ++h) {
                                 for (int w = 0; w < m_size.width(); ++w) {

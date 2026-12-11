@@ -529,7 +529,9 @@ void MapView::updateGeometry(const Size& visibleDimension)
         m_lightView->resize(lightSize, tileSize);
     }
 
-    g_mainDispatcher.addEvent([this, bufferSize] {
+    const bool smooth = g_gameConfig.isHdSprites() || m_antiAliasingMode != Otc::ANTIALIASING_DISABLED;
+    g_mainDispatcher.addEvent([this, bufferSize, smooth] {
+        m_pool->getFrameBuffer()->setSmooth(smooth);
         m_pool->getFrameBuffer()->resize(bufferSize);
     });
 
@@ -734,10 +736,6 @@ void MapView::setFloorViewMode(const Otc::FloorViewMode floorViewMode)
 void MapView::setAntiAliasingMode(const Otc::AntialiasingMode mode)
 {
     m_antiAliasingMode = mode;
-
-    g_mainDispatcher.addEvent([=, this] {
-        m_pool->getFrameBuffer()->setSmooth(mode != Otc::ANTIALIASING_DISABLED);
-    });
 
     updateGeometry(m_visibleDimension);
 }

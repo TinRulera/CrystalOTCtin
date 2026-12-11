@@ -881,23 +881,6 @@ local familiarColorCache = {
 }
 local colorPickerProgrammatic = false
 
-local function applyOutfitPreviewSpriteScale(spriteWidget)
-	if not spriteWidget then
-		return
-	end
-
-	local creature = spriteWidget:getCreature()
-
-	if not creature then
-		return
-	end
-
-	spriteWidget:setCenter(false)
-	spriteWidget:setFixedCreatureSize(false)
-	spriteWidget:setCreatureSize(100)
-	spriteWidget:setBaseScale(true)
-end
-
 local function setupPodiumPreviewWidget()
 	if not previewRow then
 		return false
@@ -3437,7 +3420,7 @@ function create(player, outfitList, creatureMount, mountList, familiarList)
 	end
 
 	if previewCreature and previewCreature:getCreature() then
-		previewCreature:getCreature():setDirection(2)
+		previewCreature:setDirection(2)
 	end
 
 	window.listSearch.search.onKeyPress = onFilterSearch
@@ -4149,7 +4132,7 @@ function showOutfits()
 		local availableAddons = outfitData[3] or 0
 
 		outfit.type = outfitData[1]
-		outfit.addons = 0
+		outfit.addons = availableAddons
 
 		local h, b, l, f = headBodyForListThumbnail(outfitData[1], outfitColorCache)
 
@@ -4561,7 +4544,7 @@ function onOutfitSelect(list, focusedChild, unfocusedChild, reason)
 		traceMemoryScenario("outfit-select", string.format("sequence=%d type=%s movement=%s reason=%s", memoryScenarioSelectionSequence, tostring(outfit.type or 0), tostring(settings and settings.movement == true), tostring(reason)))
 
 		tempOutfit.type = outfit.type
-		tempOutfit.addons = math.min(tempOutfit.addons or 0, availableAddons)
+		tempOutfit.addons = bit.band(tempOutfit.addons or 0, availableAddons)
 
 		configureAddons(availableAddons)
 		updatePreview()
@@ -4899,28 +4882,18 @@ function applyPreviewUpdate(token)
 
 	previewCreature:setOutfit(previewOutfit)
 
+	previewCreature:setDirection(direction)
+
 	local previewCreaturePtr = previewCreature:getCreature()
-
-	previewCreaturePtr:setDirection(direction)
-
-	local mountShown = (previewOutfit.mount or 0) > 0
-
-	if podiumContext then
-		previewCreaturePtr:setDrawOutfitLayers(showOutfitLayers)
-	else
-		previewCreaturePtr:setDrawOutfitLayers(not mountShown or settings.showOutfit)
-	end
-
-	applyOutfitPreviewSpriteScale(previewCreature)
-
-	if previewFamiliar and previewFamiliar:isVisible() and previewFamiliar:getCreature() then
-		applyOutfitPreviewSpriteScale(previewFamiliar)
+	if previewCreaturePtr.setDrawOutfitLayers then
+		local mountShown = (previewOutfit.mount or 0) > 0
+		local drawOutfit = podiumContext and showOutfitLayers or not podiumContext and (not mountShown or settings.showOutfit)
+		previewCreaturePtr:setDrawOutfitLayers(drawOutfit)
 	end
 
 	syncPreviewWalkingState()
 
 	if podiumContext then
-		previewCreaturePtr:setDrawOutfitLayers(showOutfitLayers)
 		updatePodiumPreview()
 	elseif previewPodiumWidget then
 		previewPodiumWidget:setItemVisible(false)
@@ -4948,10 +4921,10 @@ function rotate(value)
 		direction = Directions.West
 	end
 
-	previewCreature:getCreature():setDirection(direction)
+	previewCreature:setDirection(direction)
 
 	if g_game.getFeature(GamePlayerFamiliars) and previewFamiliar and previewFamiliar:getCreature() then
-		previewFamiliar:getCreature():setDirection(direction)
+		previewFamiliar:setDirection(direction)
 	end
 
 	if podiumContext then
