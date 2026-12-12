@@ -153,7 +153,9 @@ void Creature::draw(const Rect& destRect, const uint8_t size, const bool center,
     // else (character list, outfit window, cyclopedia) keeps the legacy canvas.
     int fbSize = autoFit ? std::max<int>(nativeSize, baseSprite) : tileCount * baseSprite;
     const Size outputSize = size > 0 ? Size(size) : destRect.size();
-    const bool enlargedHdPreview = g_gameConfig.isHdSprites() &&
+    const bool hdPreview = g_gameConfig.isHdSprites();
+    // Keep thumbnail framing independent of the render resolution.
+    const bool enlargedHdPreview = hdPreview &&
         std::max(outputSize.width(), outputSize.height()) >= fbSize;
 
     Point anchor = center
@@ -174,7 +176,7 @@ void Creature::draw(const Rect& destRect, const uint8_t size, const bool center,
             : Point(fbSize - baseSprite);
     }
 
-    const int previewScale = enlargedHdPreview && fbSize * 4 <= g_graphics.getMaxTextureSize() ? 4 : 1;
+    const int previewScale = hdPreview && fbSize * 4 <= g_graphics.getMaxTextureSize() ? 4 : 1;
     const auto oldScale = g_drawPool.getScaleFactor();
     g_drawPool.bindFrameBuffer(Size(fbSize * previewScale));
     g_drawPool.setScaleFactor(previewScale > 1 ? static_cast<float>(previewScale) : oldScale);

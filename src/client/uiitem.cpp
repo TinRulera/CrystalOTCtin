@@ -24,6 +24,7 @@
 
 #include "framework/graphics/drawpoolmanager.h"
 #include "framework/otml/otmlnode.h"
+#include "framework/graphics/graphics.h"
 #include "gameconfig.h"
 #include "item.h"
 
@@ -50,9 +51,17 @@ void UIItem::drawSelf(const DrawPoolType drawPane)
 
         const int exactSize = std::max<int>(g_gameConfig.getSpriteSize(), m_item->getExactSize());
 
-        g_drawPool.bindFrameBuffer(exactSize);
+        // Composite at atlas resolution before reducing to the logical slot size.
+        const int renderScale = g_gameConfig.isHdSprites() && exactSize * 4 <= g_graphics.getMaxTextureSize() ? 4 : 1;
+        const auto oldScale = g_drawPool.getScaleFactor();
+        g_drawPool.bindFrameBuffer(Size(exactSize * renderScale));
+        if (renderScale > 1)
+            g_drawPool.setScaleFactor(static_cast<float>(renderScale));
         m_item->setColor(m_color);
-        m_item->draw(Point(exactSize - g_gameConfig.getSpriteSize()) + m_item->getDisplacement());
+        const Point anchor = Point(exactSize - g_gameConfig.getSpriteSize()) + m_item->getDisplacement();
+        m_item->draw(anchor * renderScale);
+        if (renderScale > 1)
+            g_drawPool.setScaleFactor(oldScale);
 
         // Blit the item at its native size, centered in the slot when m_fixedItemSize is true.
         // Slots larger than the sprite (e.g. the 66x66 task-board and 70x70 store cells)
