@@ -1060,11 +1060,8 @@ void ThingType::loadTexture(const int animationPhase)
     ImagePtr uploadImage = fullImage;
     const int maxTextureSize = g_graphics.getMaxTextureSize();
     textureData.pixelScale = 1;
-    if (!useCustomImage && g_gameConfig.getSpriteSize() == 32 && g_gameConfig.isHdSprites() &&
-        maxTextureSize > 0 && fullImage->getWidth() <= maxTextureSize / 4 && fullImage->getHeight() <= maxTextureSize / 4) {
-        // Limit individual 8x RGBA atlases to 64 MiB. Retain the previous 4x path for larger sheets.
-        const int factor = fullImage->getWidth() <= maxTextureSize / 8 && fullImage->getHeight() <= maxTextureSize / 8 &&
-                           int64_t(fullImage->getWidth()) * fullImage->getHeight() <= 512 * 512 ? 8 : 4;
+    const int factor = g_gameConfig.hdTextureScale(fullImage->getWidth(), fullImage->getHeight(), maxTextureSize);
+    if (!useCustomImage && g_gameConfig.getSpriteSize() == 32 && g_gameConfig.isHdSprites() && factor > 1) {
         textureData.pixelScale = factor;
         uploadImage = std::make_shared<Image>(fullImage->getSize() * factor);
         uploadImage->setTransparentPixel(fullImage->hasTransparentPixel());

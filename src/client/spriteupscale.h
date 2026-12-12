@@ -123,17 +123,17 @@ inline bool hdScale4xInto(const ImagePtr& source, const ImagePtr& result, int sx
 #endif
 }
 
-// xBRZ supports 4x and 2x individually. Keep the second pass inside one frame.
+// Compose 4x + 4x for 512px, or 4x + 2x for smaller GPU budgets.
 inline bool scaleFrameInto(const ImagePtr& source, const ImagePtr& result, int sx, int sy,
                            int w, int h, int dx, int dy, int factor, bool mask)
 {
     const auto first = mask ? scale4xInto : hdScale4xInto;
     if (factor == 4)
         return first(source, result, sx, sy, w, h, dx, dy);
-    if (factor != 8 || w <= 0 || h <= 0 || !result || w > result->getWidth() / 8 || h > result->getHeight() / 8)
+    if ((factor != 8 && factor != 16) || w <= 0 || h <= 0 || !result || w > result->getWidth() / factor || h > result->getHeight() / factor)
         return false;
     auto intermediate = std::make_shared<Image>(Size(w * 4, h * 4));
-    const auto second = mask ? scale2xInto : hdScaleInto;
+    const auto second = factor == 16 ? first : (mask ? scale2xInto : hdScaleInto);
     return first(source, intermediate, sx, sy, w, h, 0, 0) &&
            second(intermediate, result, 0, 0, w * 4, h * 4, dx, dy);
 }

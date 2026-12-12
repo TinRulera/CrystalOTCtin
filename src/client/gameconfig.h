@@ -37,6 +37,17 @@ public:
     uint8_t getSpriteSize() { return m_spriteSize; }
     int getHdSharpness() const { return m_hdSharpness; }
     void setHdSharpness(int value) { m_hdSharpness = value < 0 ? 0 : (value > 150 ? 150 : value); }
+    // Keep each RGBA surface within 64 MiB and the device's texture limit.
+    static int hdTextureScale(int width, int height, int limit) {
+        if (width <= 0 || height <= 0)
+            return 1;
+        for (int scale = 16; scale >= 4; scale /= 2) {
+            if (width <= limit / scale && height <= limit / scale &&
+                int64_t(width) * height <= (16 * 1024 * 1024) / (scale * scale))
+                return scale;
+        }
+        return 1;
+    }
     bool isHdSprites() const { return m_hdSprites; }
     void setHdSprites(bool enabled) { m_hdSprites = enabled; }
     uint16_t getLastSupportedVersion() const { return m_lastSupportedVersion; }

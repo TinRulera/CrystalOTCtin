@@ -52,7 +52,7 @@ void UIItem::drawSelf(const DrawPoolType drawPane)
         const int exactSize = std::max<int>(g_gameConfig.getSpriteSize(), m_item->getExactSize());
 
         // Composite at atlas resolution before reducing to the logical slot size.
-        const int renderScale = g_gameConfig.isHdSprites() && exactSize * 8 <= g_graphics.getMaxTextureSize() ? 8 : 1;
+        const int renderScale = g_gameConfig.isHdSprites() ? g_gameConfig.hdTextureScale(exactSize, exactSize, g_graphics.getMaxTextureSize()) : 1;
         const auto oldScale = g_drawPool.getScaleFactor();
         g_drawPool.bindFrameBuffer(Size(exactSize * renderScale));
         if (renderScale > 1)
