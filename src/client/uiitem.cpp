@@ -21,6 +21,7 @@
  */
 
 #include "uiitem.h"
+#include "hdrenderscale.h"
 
 #include "framework/graphics/drawpoolmanager.h"
 #include "framework/otml/otmlnode.h"
@@ -51,18 +52,6 @@ void UIItem::drawSelf(const DrawPoolType drawPane)
 
         const int exactSize = std::max<int>(g_gameConfig.getSpriteSize(), m_item->getExactSize());
 
-        // Composite at atlas resolution before reducing to the logical slot size.
-        const int renderScale = g_gameConfig.isHdSprites() && exactSize * 8 <= g_graphics.getMaxTextureSize() ? 8 : 1;
-        const auto oldScale = g_drawPool.getScaleFactor();
-        g_drawPool.bindFrameBuffer(Size(exactSize * renderScale));
-        if (renderScale > 1)
-            g_drawPool.setScaleFactor(static_cast<float>(renderScale));
-        m_item->setColor(m_color);
-        const Point anchor = Point(exactSize - g_gameConfig.getSpriteSize()) + m_item->getDisplacement();
-        m_item->draw(anchor * renderScale);
-        if (renderScale > 1)
-            g_drawPool.setScaleFactor(oldScale);
-
         // Blit the item at its native size, centered in the slot when m_fixedItemSize is true.
         // Slots larger than the sprite (e.g. the 66x66 task-board and 70x70 store cells)
         // show it 1:1 by default. Slots with fixed-item-size: false (e.g. equipment assign slots)
@@ -76,6 +65,19 @@ void UIItem::drawSelf(const DrawPoolType drawPane)
                                 nativeSide, nativeSide);
             }
         }
+
+        const int renderScale = g_gameConfig.isHdSprites()
+            ? hd::previewScale(exactSize, std::max(itemDest.width(), itemDest.height()), g_graphics.getMaxTextureSize()) : 1;
+        const auto oldScale = g_drawPool.getScaleFactor();
+        g_drawPool.bindFrameBuffer(Size(exactSize * renderScale));
+        if (renderScale > 1)
+            g_drawPool.setScaleFactor(static_cast<float>(renderScale));
+        m_item->setColor(m_color);
+        const Point anchor = Point(exactSize - g_gameConfig.getSpriteSize()) + m_item->getDisplacement();
+        m_item->draw(anchor * renderScale);
+        if (renderScale > 1)
+            g_drawPool.setScaleFactor(oldScale);
+
         g_drawPool.releaseFrameBuffer(itemDest, m_flipDirection);
 
         const auto itemCountFont = g_gameConfig.getItemCountFont();

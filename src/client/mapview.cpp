@@ -21,6 +21,7 @@
  */
 
 #include "mapview.h"
+#include "hdrenderscale.h"
 
 #include <framework/graphics/drawpoolmanager.h>
 
@@ -463,7 +464,13 @@ void MapView::updateRect(const Rect& rect) {
     if (m_posInfo.rect != rect || m_updateMapPosInfo) {
         m_updateMapPosInfo = false;
 
+        const auto scaleFor = [this](const Rect& area) {
+            return hd::mapScale(area.width(), area.height(), m_visibleDimension.width(), m_visibleDimension.height(), g_gameConfig.getSpriteSize());
+        };
+        const bool resizeHD = g_gameConfig.isHdSprites() && scaleFor(rect) != scaleFor(m_posInfo.rect);
         m_posInfo.rect = rect;
+        if (resizeHD)
+            updateGeometry(m_visibleDimension);
         m_posInfo.srcRect = calcFramebufferSource(rect.size());
         m_posInfo.drawOffset = m_posInfo.srcRect.topLeft();
         m_posInfo.horizontalStretchFactor = rect.width() / static_cast<float>(m_posInfo.srcRect.width());
@@ -482,8 +489,10 @@ void MapView::updateRect(const Rect& rect) {
 
 void MapView::updateGeometry(const Size& visibleDimension)
 {
-    // Preserve upscaled 256px HD detail in the map framebuffer, independently of AA.
-    float scaleFactor = g_gameConfig.isHdSprites() ? 8.f : (m_antiAliasingMode == Otc::ANTIALIASING_SMOOTH_RETRO ? 2.f : 1.f);
+    // Texture resolution stays independent of framebuffer resolution.
+    float scaleFactor = g_gameConfig.isHdSprites()
+        ? hd::mapScale(m_posInfo.rect.width(), m_posInfo.rect.height(), visibleDimension.width(), visibleDimension.height(), g_gameConfig.getSpriteSize())
+        : (m_antiAliasingMode == Otc::ANTIALIASING_SMOOTH_RETRO ? 2.f : 1.f);
 
     auto maxAwareRange = std::max<size_t>(visibleDimension.width(), visibleDimension.height());
 

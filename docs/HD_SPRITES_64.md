@@ -65,16 +65,18 @@ hand-redrawn artwork. No replacement artwork is bundled.
 
 ## Runtime configuration and validation
 
-Select HD (64px) and HD sharpness in Graphics, apply and restart.
+Select HD 256 and HD sharpness in Graphics, apply and restart.
 Sharpness 0 disables the CPU contrast pass; 100 is the default.
 Map - HD Sharpness is a separate optional post-processing shader.
 The GLSL shader is intended for GL-based backends (including ANGLE);
 native Vulkan support is not established.
 
-Generated PNGs are stored in /hd-cache in the user write directory.
-Cache keys include source pixels, dimensions, backend, mask mode and
-sharpness. Close the client before deleting this directory to reclaim
-space. Old cache versions are not automatically removed.
+On otc-256-HD-work, native textures are available while two background
+workers build 8x textures (4x on larger sheets). Generated textures stay
+in memory until unloaded. Old /hd-cache files are ignored and left intact.
+Restart after installing a new hd-sprites directory. The map uses a 2x or
+4x framebuffer depending on viewport and zoom, subject to GPU limits.
+Small UI slots use 2x when supported. Sharpness 0 skips CPU sharpening.
 
 Validation checklist: compare the same map at identical zoom in classic
 and HD, verify startup and atlas logs, outfit recoloring, animated items,

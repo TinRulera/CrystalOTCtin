@@ -23,6 +23,8 @@
 #pragma once
 
 #include "declarations.h"
+#include <atomic>
+#include <memory>
 #ifdef FRAMEWORK_PROTOBUF
 #include <appearances.pb.h>
 #endif
@@ -176,7 +178,7 @@ public:
     bool isMissile() const { return m_category == ThingCategoryMissile; }
     bool isCreature() const { return m_category == ThingCategoryCreature; }
 
-    bool hasTexture() const { return !m_textureData.empty() && m_textureData[0].source != nullptr; }
+    bool hasTexture() const { return !m_textureData.empty() && m_textureData[0].load() != nullptr; }
 
     // Memory diagnostics: thing textures are created DIRECTLY (make_shared<Texture>), bypassing
     // the texture manager, so a counter walking g_textures.m_textures does not see them at all.
@@ -188,7 +190,7 @@ public:
 
     void unload() {
         for (auto& data : m_textureData) {
-            data.source = nullptr;
+            data.store(nullptr);
         }
     }
 
@@ -201,7 +203,8 @@ public:
     float getOpacity() { return m_opacity; }
     void setPathable(bool var);
     int getExactHeight();
-    const TexturePtr& getTexture(int animationPhase);
+    TexturePtr getTexture(int animationPhase);
+    static void stopHdWorkers();
 
     std::string getName() { return m_name; }
     std::string getDescription() { return m_description; }
@@ -273,7 +276,10 @@ private:
     std::string m_customImage;
 
     std::vector<uint32_t> m_spritesIndex;
-    std::vector<TextureData> m_textureData;
+    // Publish the source, crop rectangles and pixel scale as one snapshot.
+    using TextureSnapshot = std::shared_ptr<const TextureData>;
+    TextureSnapshot getTextureData(int animationPhase);
+    std::vector<std::atomic<TextureSnapshot>> m_textureData;
 
     std::atomic_bool m_loading{ false };
 

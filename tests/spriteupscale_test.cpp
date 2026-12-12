@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include "client/hdrenderscale.h"
 #include "client/spriteupscale.h"
 
 TEST(SpriteUpscale, DoublesSinglePixel)
@@ -107,5 +108,31 @@ TEST(SpriteUpscale, Renders256WithoutCrossingFrameBounds)
         EXPECT_EQ(std::memcmp(dst->getPixel(256, 0), red, 4), 0);
         EXPECT_EQ(std::memcmp(dst->getPixel(511, 255), red, 4), 0);
         EXPECT_FALSE(spriteupscale::scaleFrameInto(src, dst, 32, 0, 32, 32, 257, 0, 8, mask));
+    }
+}
+
+TEST(SpriteUpscale, BoundsFramebufferScale)
+{
+    EXPECT_EQ(hd::previewScale(32, 32, 4096), 2);
+    EXPECT_EQ(hd::previewScale(64, 200, 4096), 4);
+    EXPECT_EQ(hd::previewScale(64, 512, 128), 2);
+    EXPECT_EQ(hd::previewScale(64, 32, 64), 1);
+    EXPECT_EQ(hd::mapScale(960, 704, 15, 11, 32), 2);
+    EXPECT_EQ(hd::mapScale(961, 704, 15, 11, 32), 4);
+    EXPECT_EQ(hd::mapScale(1920, 1080, 35, 21, 32), 2);
+}
+
+TEST(SpriteUpscale, ReusesScratchWithoutLeakingPixels)
+{
+    for (int side : { 2, 2, 4, 2 }) {
+        auto src = std::make_shared<Image>(Size(side));
+        const uint8_t rgba[] = {50, 90, 160, 255};
+        src->setPixel(0, 0, rgba);
+        auto dst = std::make_shared<Image>(Size(side * 8));
+        ASSERT_TRUE(spriteupscale::scaleFrameInto(src, dst, 0, 0, side, side, 0, 0, 8, true));
+        EXPECT_EQ(dst->getPixel(0, 0)[3], 255);
+        src->setPixel(0, 0, uint32_t(0));
+        ASSERT_TRUE(spriteupscale::scaleFrameInto(src, dst, 0, 0, side, side, 0, 0, 8, true));
+        EXPECT_EQ(dst->getPixel(0, 0)[3], 0);
     }
 }

@@ -21,6 +21,7 @@
  */
 
 #include "creature.h"
+#include "hdrenderscale.h"
 
 #include "animator.h"
 #include "attachedeffect.h"
@@ -176,7 +177,8 @@ void Creature::draw(const Rect& destRect, const uint8_t size, const bool center,
             : Point(fbSize - baseSprite);
     }
 
-    const int previewScale = hdPreview && fbSize * 8 <= g_graphics.getMaxTextureSize() ? 8 : 1;
+    const int previewScale = hdPreview
+        ? hd::previewScale(fbSize, std::max(outputSize.width(), outputSize.height()), g_graphics.getMaxTextureSize()) : 1;
     const auto oldScale = g_drawPool.getScaleFactor();
     g_drawPool.bindFrameBuffer(Size(fbSize * previewScale));
     g_drawPool.setScaleFactor(previewScale > 1 ? static_cast<float>(previewScale) : oldScale);

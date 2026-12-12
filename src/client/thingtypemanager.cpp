@@ -76,6 +76,7 @@ void ThingTypeManager::init()
 
 void ThingTypeManager::terminate()
 {
+    ThingType::stopHdWorkers();
     for (auto& m_thingType : m_thingTypes)
         m_thingType.clear();
 

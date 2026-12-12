@@ -90,7 +90,11 @@ inline bool hdScaleInto(const ImagePtr& source, const ImagePtr& result, int sx, 
 inline bool scale4xInto(const ImagePtr& source, const ImagePtr& result, int sx, int sy, int w, int h, int dx, int dy)
 {
     if (w <= 0 || h <= 0) return false;
-    auto intermediate = std::make_shared<Image>(Size(w * 2, h * 2));
+    thread_local ImagePtr intermediate;
+    const Size scratchSize(w * 2, h * 2);
+    if (!intermediate || intermediate->getSize() != scratchSize)
+        intermediate = std::make_shared<Image>(scratchSize);
+    intermediate->setTransparentPixel(false);
     return scale2xInto(source, intermediate, sx, sy, w, h, 0, 0) &&
            scale2xInto(intermediate, result, 0, 0, w * 2, h * 2, dx, dy);
 }
@@ -132,7 +136,11 @@ inline bool scaleFrameInto(const ImagePtr& source, const ImagePtr& result, int s
         return first(source, result, sx, sy, w, h, dx, dy);
     if (factor != 8 || w <= 0 || h <= 0 || !result || w > result->getWidth() / 8 || h > result->getHeight() / 8)
         return false;
-    auto intermediate = std::make_shared<Image>(Size(w * 4, h * 4));
+    thread_local ImagePtr intermediate;
+    const Size scratchSize(w * 4, h * 4);
+    if (!intermediate || intermediate->getSize() != scratchSize)
+        intermediate = std::make_shared<Image>(scratchSize);
+    intermediate->setTransparentPixel(false);
     const auto second = mask ? scale2xInto : hdScaleInto;
     return first(source, intermediate, sx, sy, w, h, 0, 0) &&
            second(intermediate, result, 0, 0, w * 4, h * 4, dx, dy);
@@ -148,29 +156,26 @@ inline void remasterFrame(const ImagePtr& image, int x0, int y0, int w, int h, i
     strength = std::clamp(strength, 0, 150);
     if (strength == 0)
         return;
-    thread_local std::vector<int> luminance;
+    thread_local std::vector<uint8_t> luminance;
     luminance.resize(static_cast<size_t>(w) * h);
-    for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x) {
-            const auto p = image->getPixel(x0 + x, y0 + y);
+    const int stride = image->getWidth() * 4;
+    auto* const start = image->getPixel(x0, y0);
+    for (int y = 0; y < h; ++y) {
+        const auto* p = start + y * stride;
+        for (int x = 0; x < w; ++x, p += 4)
             luminance[y * w + x] = (54 * p[0] + 183 * p[1] + 19 * p[2]) / 256;
-        }
+    }
     for (int y = 1; y < h - 1; ++y)
         for (int x = 1; x < w - 1; ++x) {
-            const auto p = image->getPixel(x0 + x, y0 + y);
-            if (p[3] != 255 || image->getPixel(x0+x-1,y0+y)[3] != 255 ||
-                image->getPixel(x0+x+1,y0+y)[3] != 255 ||
-                image->getPixel(x0+x,y0+y-1)[3] != 255 ||
-                image->getPixel(x0+x,y0+y+1)[3] != 255)
+            auto* p = start + y * stride + x * 4;
+            if (p[3] != 255 || p[-1] != 255 || p[7] != 255 ||
+                p[3 - stride] != 255 || p[3 + stride] != 255)
                 continue;
             const auto k = y * w + x;
             const int average = (luminance[k-1] + luminance[k+1] + luminance[k-w] + luminance[k+w]) / 4;
             const int delta = std::clamp((luminance[k] - average) * strength / 100, -18, 18);
-            const uint8_t rgba[] = {
-                static_cast<uint8_t>(std::clamp(int(p[0])+delta,0,255)),
-                static_cast<uint8_t>(std::clamp(int(p[1])+delta,0,255)),
-                static_cast<uint8_t>(std::clamp(int(p[2])+delta,0,255)), p[3]};
-            image->setPixel(x0+x,y0+y,rgba);
+            for (int channel = 0; channel < 3; ++channel)
+                p[channel] = static_cast<uint8_t>(std::clamp(int(p[channel]) + delta, 0, 255));
         }
 }
 
