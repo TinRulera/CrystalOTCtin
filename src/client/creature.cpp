@@ -176,7 +176,7 @@ void Creature::draw(const Rect& destRect, const uint8_t size, const bool center,
             : Point(fbSize - baseSprite);
     }
 
-    const int previewScale = hdPreview && fbSize * 4 <= g_graphics.getMaxTextureSize() ? 4 : 1;
+    const int previewScale = hdPreview && fbSize * 8 <= g_graphics.getMaxTextureSize() ? 8 : 1;
     const auto oldScale = g_drawPool.getScaleFactor();
     g_drawPool.bindFrameBuffer(Size(fbSize * previewScale));
     g_drawPool.setScaleFactor(previewScale > 1 ? static_cast<float>(previewScale) : oldScale);
@@ -275,9 +275,9 @@ void Creature::drawInformation(const MapPosInfo& mapRect, const Point& dest, con
     }
 
     // distance them
-    uint8_t offset = 12 * mapRect.scaleFactor;
+    int offset = 12;
     if (isLocalPlayer()) {
-        offset *= 2 * mapRect.scaleFactor;
+        offset *= 2;
     }
 
     if (textRect.top() == parentRect.top())

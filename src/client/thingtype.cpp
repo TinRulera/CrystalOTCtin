@@ -1056,14 +1056,17 @@ void ThingType::loadTexture(const int animationPhase)
     //     calls addTexture() again - such a texture draws from the source for the rest of its life.
     // Each of these four points alone is enough for graphics to vanish once the source is freed,
     // and the overriding requirement is "the client must look the same". So it stays as it was.
-    // Keep all crop metadata in logical pixels; only the GPU source is quadrupled.
+    // Keep all crop metadata in logical pixels; scale only the GPU source.
     ImagePtr uploadImage = fullImage;
     const int maxTextureSize = g_graphics.getMaxTextureSize();
     textureData.pixelScale = 1;
     if (!useCustomImage && g_gameConfig.getSpriteSize() == 32 && g_gameConfig.isHdSprites() &&
         maxTextureSize > 0 && fullImage->getWidth() <= maxTextureSize / 4 && fullImage->getHeight() <= maxTextureSize / 4) {
-        textureData.pixelScale = 4;
-        uploadImage = std::make_shared<Image>(fullImage->getSize() * 4);
+        // Limit individual 8x RGBA atlases to 64 MiB. Retain the previous 4x path for larger sheets.
+        const int factor = fullImage->getWidth() <= maxTextureSize / 8 && fullImage->getHeight() <= maxTextureSize / 8 &&
+                           int64_t(fullImage->getWidth()) * fullImage->getHeight() <= 512 * 512 ? 8 : 4;
+        textureData.pixelScale = factor;
+        uploadImage = std::make_shared<Image>(fullImage->getSize() * factor);
         uploadImage->setTransparentPixel(fullImage->hasTransparentPixel());
         // Scale frames independently so adjacent atlas entries cannot bleed.
         for (size_t frame = 0; frame < textureData.pos.size(); ++frame) {
@@ -1083,8 +1086,8 @@ void ThingType::loadTexture(const int animationPhase)
                 if (g_resources.fileExists(replacementPath)) {
                     const auto replacement = Image::load(replacementPath);
                     if (replacement && replacement->getBpp() == 4 &&
-                        replacement->getWidth() == rect.width() * 4 && replacement->getHeight() == rect.height() * 4) {
-                        uploadImage->blit(rect.topLeft() * 4, replacement);
+                        replacement->getWidth() == rect.width() * factor && replacement->getHeight() == rect.height() * factor) {
+                        uploadImage->blit(rect.topLeft() * factor, replacement);
                         uploadImage->setTransparentPixel(true);
                         continue;
                     }
@@ -1115,8 +1118,8 @@ void ThingType::loadTexture(const int animationPhase)
 #else
             constexpr auto backend = "scale2x";
 #endif
-            const auto cachePath = fmt::format("/hd-cache/{}-v4-{}-{}-{}-{}-{}.png",
-                backend, outfitMask ? "mask" : "color", g_gameConfig.getHdSharpness(), rect.width(), rect.height(), hash);
+            const auto cachePath = fmt::format("/hd-cache/{}-v{}-{}-{}-{}-{}-{}.png",
+                backend, factor, outfitMask ? "mask" : "color", g_gameConfig.getHdSharpness(), rect.width(), rect.height(), hash);
             // Serialize cache reads and writes to avoid decoding partially written PNGs.
             static std::mutex cacheMutex;
             bool invalidCache = false;
@@ -1124,18 +1127,18 @@ void ThingType::loadTexture(const int animationPhase)
             std::scoped_lock lock(cacheMutex);
             if (g_resources.fileExists(cachePath)) {
                 const auto cached = Image::load(cachePath);
-                if (cached && cached->getBpp() == 4 && cached->getWidth() == rect.width() * 4 &&
-                    cached->getHeight() == rect.height() * 4) {
-                    uploadImage->blit(rect.topLeft() * 4, cached);
+                if (cached && cached->getBpp() == 4 && cached->getWidth() == rect.width() * factor &&
+                    cached->getHeight() == rect.height() * factor) {
+                    uploadImage->blit(rect.topLeft() * factor, cached);
                     uploadImage->setTransparentPixel(true);
                     continue;
                 }
                 invalidCache = true;
             }
             }
-            const auto scaleFrame = outfitMask ? spriteupscale::scale4xInto : spriteupscale::hdScale4xInto;
-            if (!scaleFrame(fullImage, uploadImage, rect.left(), rect.top(),
-                                           rect.width(), rect.height(), rect.left() * 4, rect.top() * 4)) {
+            if (!spriteupscale::scaleFrameInto(fullImage, uploadImage, rect.left(), rect.top(),
+                                               rect.width(), rect.height(), rect.left() * factor, rect.top() * factor,
+                                               factor, outfitMask)) {
                 // Invalid frame metadata must not leave a partially generated HD texture.
                 uploadImage = fullImage;
                 textureData.pixelScale = 1;
@@ -1143,17 +1146,17 @@ void ThingType::loadTexture(const int animationPhase)
             }
             // Outfit recoloring masks must not receive contrast enhancement.
             if (!outfitMask)
-                spriteupscale::remasterFrame(uploadImage, rect.left() * 4, rect.top() * 4,
-                                            rect.width() * 4, rect.height() * 4, g_gameConfig.getHdSharpness());
+                spriteupscale::remasterFrame(uploadImage, rect.left() * factor, rect.top() * factor,
+                                            rect.width() * factor, rect.height() * factor, g_gameConfig.getHdSharpness());
             // Cache failures must never prevent gameplay. Serialize filesystem writes.
             try {
                 std::scoped_lock lock(cacheMutex);
                 if (invalidCache || !g_resources.fileExists(cachePath)) {
                     g_resources.makeDir("/hd-cache");
-                    auto cached = std::make_shared<Image>(Size(rect.width() * 4, rect.height() * 4));
+                    auto cached = std::make_shared<Image>(Size(rect.width() * factor, rect.height() * factor));
                     for (int y = 0; y < cached->getHeight(); ++y)
                         for (int x = 0; x < cached->getWidth(); ++x)
-                            cached->setPixel(x, y, uploadImage->getPixel(rect.left() * 4 + x, rect.top() * 4 + y));
+                            cached->setPixel(x, y, uploadImage->getPixel(rect.left() * factor + x, rect.top() * factor + y));
                     cached->savePNG(cachePath);
                 }
             } catch (const std::exception&) {
@@ -1167,16 +1170,16 @@ void ThingType::loadTexture(const int animationPhase)
         static std::atomic_bool reportedFallback{false};
         if (textureData.pixelScale > 1 && !reportedHD.exchange(true)) {
 #ifdef OTC_USE_XBRZ
-            g_logger.info("HD sprites: xBRZ 4x atlas {}x{} -> {}x{}", fullImage->getWidth(), fullImage->getHeight(), uploadImage->getWidth(), uploadImage->getHeight());
+            g_logger.info("HD sprites: xBRZ {}x atlas {}x{} -> {}x{}", textureData.pixelScale, fullImage->getWidth(), fullImage->getHeight(), uploadImage->getWidth(), uploadImage->getHeight());
 #else
-            g_logger.info("HD sprites: Scale4x fallback atlas {}x{} -> {}x{}", fullImage->getWidth(), fullImage->getHeight(), uploadImage->getWidth(), uploadImage->getHeight());
+            g_logger.info("HD sprites: Scale{}x fallback atlas {}x{} -> {}x{}", textureData.pixelScale, fullImage->getWidth(), fullImage->getHeight(), uploadImage->getWidth(), uploadImage->getHeight());
 #endif
         } else if (textureData.pixelScale == 1 && !useCustomImage && !reportedFallback.exchange(true)) {
             g_logger.warning("HD sprites: classic fallback, atlas {}x{}, logical sprite size {}, GPU limit {}", fullImage->getWidth(), fullImage->getHeight(), g_gameConfig.getSpriteSize(), maxTextureSize);
         }
     }
     textureData.source = std::make_shared<Texture>(uploadImage, false, false);
-    // HD atlases already occupy sixteen times the original pixel area. Avoid duplicating very large textures in the shared atlas.
+    // HD atlases already occupy up to 64 times the original pixel area. Avoid duplicating very large textures in the shared atlas.
     if (textureData.pixelScale == 1 || (uploadImage->getWidth() <= 512 && uploadImage->getHeight() <= 512))
         textureData.source->allowAtlasCache();
 }

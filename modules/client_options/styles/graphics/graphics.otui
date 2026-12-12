@@ -76,7 +76,7 @@ UIWidget
 
   Button
     id: activateHdSprites
-    !text: tr('HD 128')
+    !text: tr('HD 256')
     width: 100
     height: 22
     anchors.left: activateClassicSprites.right

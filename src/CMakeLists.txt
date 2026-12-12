@@ -593,9 +593,9 @@ if(OTCLIENT_ENABLE_XBRZ)
   target_include_directories(otclient_xbrz PUBLIC "${OTCLIENT_XBRZ_SOURCE_DIR}")
   target_link_libraries(otclient_core PUBLIC otclient_xbrz)
   target_compile_definitions(otclient_core PUBLIC OTC_USE_XBRZ=1)
-  message(STATUS "HD sprites: native xBRZ 4x")
+  message(STATUS "HD sprites: native xBRZ 8x (4x then 2x)")
 else()
-  message(STATUS "HD sprites: Scale4x fallback (xBRZ explicitly disabled)")
+  message(STATUS "HD sprites: Scale8x fallback (xBRZ explicitly disabled)")
 endif()
 
 

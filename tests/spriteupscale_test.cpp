@@ -92,3 +92,20 @@ TEST(SpriteUpscale, HD128Frame)
     EXPECT_EQ(std::memcmp(dst->getPixel(64, 64), rgba, 4), 0);
     EXPECT_FALSE(spriteupscale::hdScale4xInto(src, dst, 0, 0, 32, 32, 1, 0));
 }
+
+TEST(SpriteUpscale, Renders256WithoutCrossingFrameBounds)
+{
+    auto src = std::make_shared<Image>(Size(64, 32));
+    const uint8_t red[] = {255, 0, 0, 255};
+    for (int y = 0; y < 32; ++y)
+        for (int x = 32; x < 64; ++x)
+            src->setPixel(x, y, red);
+    for (bool mask : {false, true}) {
+        auto dst = std::make_shared<Image>(Size(512, 256));
+        ASSERT_TRUE(spriteupscale::scaleFrameInto(src, dst, 32, 0, 32, 32, 256, 0, 8, mask));
+        EXPECT_EQ(dst->getPixel(255, 0)[3], 0);
+        EXPECT_EQ(std::memcmp(dst->getPixel(256, 0), red, 4), 0);
+        EXPECT_EQ(std::memcmp(dst->getPixel(511, 255), red, 4), 0);
+        EXPECT_FALSE(spriteupscale::scaleFrameInto(src, dst, 32, 0, 32, 32, 257, 0, 8, mask));
+    }
+}
