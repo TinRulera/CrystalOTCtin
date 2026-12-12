@@ -249,6 +249,26 @@ void Creature::drawInformation(const MapPosInfo& mapRect, const Point& dest, con
         backgroundRect.moveTop(textRect.bottom() + minNameBarSpacing);
     }
 
+    // Reserve room above the player's head for the full stack of bars.
+    // Adjacent four-pixel bars share one border. Keep the name aligned.
+    if (isPlayer() && (drawFlags & Otc::DrawBars)) {
+        int clearance = backgroundRect.height() + 3;
+        if (isLocalPlayer()) {
+            if (const auto& player = g_game.getLocalPlayer()) {
+                const int step = backgroundRect.height() - 1;
+                if (drawFlags & Otc::DrawManaBar) {
+                    clearance += step;
+                    if (player->isMage() && player->getMaxManaShield() > 0)
+                        clearance += step;
+                }
+                if ((drawFlags & Otc::DrawHarmony) && g_game.getFeature(Otc::GameVocationMonk) && player->isMonk())
+                    clearance += step;
+            }
+        }
+        backgroundRect.moveTop(backgroundRect.top() - clearance);
+        textRect.moveTop(textRect.top() - clearance);
+    }
+
     if (!isScaled) {
         backgroundRect.bind(parentRect);
         textRect.bind(parentRect);
