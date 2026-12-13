@@ -1055,12 +1055,16 @@ void ThingType::loadTexture(const int animationPhase)
         m_opaque = !fullImage->hasTransparentPixel();
 
     textureData.source = std::make_shared<Texture>(fullImage, false, false);
-    textureData.source->allowAtlasCache();
+    // Bestiary previews can be rebuilt while the native sheet is replaced.
+    // Keep both generations owned by queued draws instead of caching an atlas region.
+    const bool hdEnabled = g_gameConfig.isHdSprites();
+    if (!hdEnabled || m_category != ThingCategoryCreature)
+        textureData.source->allowAtlasCache();
     slot.store(native);
 
     const int limit = g_graphics.getMaxTextureSize();
     const int width = fullImage->getWidth(), height = fullImage->getHeight();
-    if (useCustomImage || !g_gameConfig.isHdSprites() || g_gameConfig.getSpriteSize() != 32 ||
+    if (useCustomImage || !hdEnabled || g_gameConfig.getSpriteSize() != 32 ||
         stoppingHD.load() || limit <= 0 || width > limit / 4 || height > limit / 4)
         return;
 
@@ -1124,7 +1128,7 @@ void ThingType::loadTexture(const int animationPhase)
                 return;
             hd->source = std::make_shared<Texture>(image, false, false);
             // Permit rectangular sheets up to 2 MiB. TextureAtlas::canAdd also checks coverage.
-            if (int64_t(image->getWidth()) * image->getHeight() <= 512 * 1024)
+            if (category != ThingCategoryCreature && int64_t(image->getWidth()) * image->getHeight() <= 512 * 1024)
                 hd->source->allowAtlasCache();
             // An unload or reload invalidates this generation, even for the same appearance ID.
             if (self->m_textureData[animationPhase].compare_exchange_strong(expected, hd)) {
