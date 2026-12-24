@@ -55,7 +55,7 @@ if ENABLE_SERVERS then
         Servers_init = {
             ["http://127.0.0.1/summer/login.php"] = {
                 port = 80,
-                protocol = 1530,
+                protocol = 1511,
                 httpLogin = true,
                 useAuthenticator = false
             }
@@ -64,7 +64,7 @@ if ENABLE_SERVERS then
         Servers_init = {
             ["http://127.0.0.1/summer/login.php"] = {
                 port = 80,
-                protocol = 1530,
+                protocol = 1511,
                 httpLogin = true,
                 useAuthenticator = false
             }

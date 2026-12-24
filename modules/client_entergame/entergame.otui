@@ -1,6 +1,6 @@
 EnterGameWindow < MainWindow
   !text: tr('Journey Onwards')
-  size: 280 200
+  size: 280 226
   color: $var-text-cip-color-grey
   font: $var-cip-font
   text-offset: 0 1
@@ -12,7 +12,7 @@ EnterGameButton < Button
 EnterGameWindow
   id: enterGame
   draggable: false
-  size: 280 200
+  size: 280 226
   image-source: /images/ui/popupwindow
   @onEnter: EnterGame.doLogin()
 
@@ -81,13 +81,31 @@ EnterGameWindow
     margin-left: 5
     padding-top: 3
 
+  Label
+    id: clientLabel
+    !text: tr('Version:')
+    anchors.left: passwordLabel.left
+    anchors.verticalCenter: clientComboBox.verticalCenter
+    color: $var-text-cip-color
+    font: $var-cip-font
+
+  QtComboBox
+    id: clientComboBox
+    anchors.left: accountPasswordTextEdit.left
+    anchors.right: accountPasswordTextEdit.right
+    anchors.top: accountPasswordTextEdit.bottom
+    margin-top: 8
+    menu-scroll: true
+    menu-height: 160
+    menu-scroll-step: 20
+
   QtCheckBox
     id: rememberEmailBox
     !text: tr('Remember Email')
     !tooltip: tr('Remember email when starts client')
     anchors.left: passwordLabel.left
     anchors.right: parent.right
-    anchors.top: accountPasswordTextEdit.bottom
+    anchors.top: clientComboBox.bottom
     margin-top: 10
     margin-left: 2
     text-offset: 16 0

@@ -2879,7 +2879,9 @@ void ProtocolGame::parsePlayerCancelAttack(const InputMessagePtr& msg)
 
 void ProtocolGame::parsePlayerModes(const InputMessagePtr& msg)
 {
-    const auto fightMode = static_cast<Otc::FightModes>(msg->getU8());
+    const auto version = g_game.getClientVersion();
+    const auto fightMode = (version >= 1525 && version < 1530)
+        ? g_game.getFightMode() : static_cast<Otc::FightModes>(msg->getU8());
     const auto chaseMode = static_cast<Otc::ChaseModes>(msg->getU8());
     const bool safeMode = static_cast<bool>(msg->getU8());
     const auto pvpMode = static_cast<Otc::PVPModes>(g_game.getFeature(Otc::GamePVPMode) ? msg->getU8() : 0);
@@ -3013,6 +3015,15 @@ void ProtocolGame::parseOpenOwnPrivateChannel(const InputMessagePtr& msg)
 {
     const uint16_t channelId = msg->getU16();
     const auto& channelName = msg->getString();
+
+    if (g_game.getClientVersion() < 1530 && g_game.getFeature(Otc::GameChannelPlayerList)) {
+        // Joined players, then invitations. Both lists precede the next opcode.
+        for (int list = 0; list < 2; ++list) {
+            const auto count = msg->getU16();
+            for (uint16_t i = 0; i < count; ++i)
+                msg->getString();
+        }
+    }
 
     g_game.processOpenOwnPrivateChannel(channelId, channelName);
 }
@@ -5082,7 +5093,7 @@ void ProtocolGame::parseTaskBoardShopData(const InputMessagePtr& msg)
 
 void ProtocolGame::parseTaskHuntingBasicData(const InputMessagePtr& msg)
 {
-    if (g_game.getClientVersion() >= 1521) {
+    if (g_game.getClientVersion() >= 1520) {
         const uint16_t masteredCount = msg->getU16();
         std::vector<std::map<std::string, std::string>> soulsealEntries;
         soulsealEntries.reserve(masteredCount);
@@ -6064,7 +6075,7 @@ void ProtocolGame::parseCyclopediaCharacterInfo(const InputMessagePtr& msg)
             const uint8_t preySlotsUnlocked = msg->getU8();
             const uint8_t preyWildcards = msg->getU8();
             bool hasPermanentWeeklyTaskExpansion = false;
-            if (g_game.getClientVersion() >= 1521) {
+            if (g_game.getClientVersion() >= 1520) {
                 hasPermanentWeeklyTaskExpansion = static_cast<bool>(msg->getU8());
             }
             const uint8_t instantRewards = msg->getU8();

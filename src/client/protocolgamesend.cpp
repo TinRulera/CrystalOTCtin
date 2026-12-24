@@ -688,6 +688,7 @@ void ProtocolGame::sendChangeFightModes(const Otc::FightModes fightMode, const O
     } else if (g_game.getClientVersion() >= 1525) {
         msg->addU8(chaseMode);
         msg->addU8(safeFight);
+        msg->addU8(pvpMode);
     } else {
         msg->addU8(fightMode);
         msg->addU8(chaseMode);
@@ -852,9 +853,11 @@ void ProtocolGame::sendRequestTrackerQuestLog(const std::map<uint16_t, std::stri
     for (const auto& quest : quests) {
         msg->addU16(quest.first);
     }
-    if (g_game.getClientVersion() >= 1511) {
+    if (g_game.getClientVersion() >= 1410) {
         msg->addU8(0); // TO-DO automaticallyTrackNewQuests
         msg->addU8(0); // TO-DO automaticallyUntrackCompletedQuests
+        if (g_game.getClientVersion() < 1530)
+            msg->addU8(0); // tracker options
     }
     send(msg);
 }

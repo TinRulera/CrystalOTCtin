@@ -170,7 +170,13 @@ function EnterGame.init()
 
 	local account = g_settings.get("account")
 	local password = g_settings.get("password")
-	local clientVersion = g_settings.getInteger("client-version")
+	clientBox = enterGame:getChildById("clientComboBox")
+	-- The Crystal login flow uses HTTP and versioned Protobuf assets.
+	for _, version in ipairs(g_game.getSupportedClients()) do
+		if version >= 1281 then
+			clientBox:addOption(string.format("%d.%02d", math.floor(version / 100), version % 100), version)
+		end
+	end
 
 	EnterGame.setAccountName(account)
 	EnterGame.setPassword(password)
@@ -181,6 +187,7 @@ function EnterGame.init()
 		EnterGame.setUniqueServer(hostInit, valuesInit.port, valuesInit.protocol)
 	end
 
+	clientBox:setCurrentOptionByData(g_settings.getInteger("crystal-1511-version"), true)
 	updateLabelText()
 
 	local emailEdit = enterGame:getChildById("accountNameTextEdit")
@@ -274,13 +281,7 @@ end
 function EnterGame.terminate()
 	Keybind.delete("Misc.", "Change Character")
 
-	if clientBox then
-		disconnect(clientBox, {
-			onOptionChange = EnterGame.onClientVersionChange
-		})
-
-		clientBox = nil
-	end
+	clientBox = nil
 
 	disconnect(g_game, {
 		onGameStart = EnterGame.hidePanels
@@ -584,26 +585,27 @@ function EnterGame.clearAccountNameFields()
 	g_settings.remove("account")
 end
 
-function EnterGame.onClientVersionChange(comboBox, text, data)
-	updateLabelText()
-end
-
 function EnterGame.tryHttpLogin(clientVersion, httpLogin, token)
 	G.pendingClientVersion = clientVersion
 	G.pendingHttpLogin = httpLogin
 
-	g_game.setClientVersion(clientVersion)
-	g_game.setProtocolVersion(g_game.getClientProtocolVersion(clientVersion))
-	g_game.chooseRsa(G.host)
+	local catalog = "/things/" .. clientVersion .. "/catalog-content.json"
+	if not g_resources.fileExists(catalog) then
+		local errorBox = displayErrorBox(tr("Error"), tr("Missing client assets. Expected data%s", catalog))
+		connect(errorBox, { onOk = EnterGame.show })
+		return
+	end
 
-	if not modules.game_things.isLoaded() then
+	g_game.setClientVersion(clientVersion)
+
+	if g_game.getClientVersion() ~= clientVersion or not modules.game_things.isLoaded() then
 		if loadBox then
 			loadBox:destroy()
 
 			loadBox = nil
 		end
 
-		local errorBox = displayErrorBox(tr("Sorry"), "Things are not loaded, please put assets in things/assets/.")
+		local errorBox = displayErrorBox(tr("Sorry"), "Check the assets in data/things/" .. clientVersion .. "/")
 
 		connect(errorBox, {
 			onOk = EnterGame.show
@@ -611,6 +613,12 @@ function EnterGame.tryHttpLogin(clientVersion, httpLogin, token)
 
 		return
 	end
+
+	G.clientVersion = clientVersion
+	g_game.setProtocolVersion(g_game.getClientProtocolVersion(clientVersion))
+	g_game.chooseRsa(G.host)
+	g_settings.set("client-version", clientVersion)
+	g_settings.set("crystal-1511-version", clientVersion)
 
 	local host, path = G.host:match("([^/]+)/([^/].*)")
 
@@ -843,7 +851,7 @@ function EnterGame.doLogin()
 	G.host = hostInit
 	G.port = valuesInit.port
 
-	local clientVersion = tonumber(valuesInit.protocol)
+	local clientVersion = clientBox:getCurrentOption().data
 	local httpLogin = valuesInit.httpLogin
 
 	EnterGame.hide()
@@ -860,7 +868,6 @@ function EnterGame.doLogin()
 
 	g_settings.set("host", G.host)
 	g_settings.set("port", G.port)
-	g_settings.set("client-version", clientVersion)
 	EnterGame.tryHttpLogin(clientVersion, httpLogin)
 end
 
@@ -884,25 +891,16 @@ function EnterGame.setDefaultServer(host, port, protocol)
 	if hostTextEdit:getText() ~= host then
 		hostTextEdit:setText(host)
 		portTextEdit:setText(port)
-		clientBox:setCurrentOption(protocol)
+		clientBox:setCurrentOptionByData(tonumber(protocol))
 		accountTextEdit:setText("")
 		passwordTextEdit:setText("")
 	end
 end
 
 function EnterGame.setUniqueServer(host, port, protocol, windowWidth, windowHeight)
-	local clientVersion = tonumber(protocol)
-	local rememberEmailBox = enterGame:getChildById("rememberEmailBox")
-
-	windowWidth = windowWidth or 280
-
-	enterGame:setWidth(windowWidth)
-
-	windowHeight = windowHeight or 198
-
-	enterGame:setHeight(windowHeight)
-	g_game.setClientVersion(clientVersion)
-	g_game.setProtocolVersion(g_game.getClientProtocolVersion(clientVersion))
+	enterGame:setWidth(windowWidth or 280)
+	enterGame:setHeight(windowHeight or 226)
+	clientBox:setCurrentOptionByData(tonumber(protocol), true)
 end
 
 function EnterGame.setServerInfo(message)

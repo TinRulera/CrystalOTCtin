@@ -2,7 +2,6 @@
 
 ThingsLoaderController = Controller:new()
 
-local THINGS_ASSETS_PATH = "/things/assets/"
 local filename
 local loaded = false
 
@@ -96,6 +95,10 @@ local function applyOtfi(basePath)
 end
 
 local function load(version)
+	loaded = false
+	if version == 0 then
+		return
+	end
 	local errorList = {}
 	-- CrystalOTC: per-version assets (/things/1530/), not /things/assets/
 	local THINGS_ASSETS_PATH = "/things/" .. version .. "/"
