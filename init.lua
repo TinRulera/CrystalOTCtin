@@ -133,6 +133,22 @@ g_modules.discoverModules()
 -- libraries modules 0-99
 g_modules.autoLoadModules(99)
 g_modules.ensureModuleLoaded('corelib')
+-- corelib defines the Lua settings helpers (getBoolean).
+-- Keep startup compatible with older executables and malformed preferences.
+if g_gameConfig.setHdSprites then
+    local ok, err = pcall(function()
+        local settings = g_configs.getSettings()
+        if settings and settings:exists('hdSprites') then
+            local value = settings:getValue('hdSprites')
+            g_gameConfig.setHdSprites(value == 'true' or value == '1')
+        end
+        if g_gameConfig.setHdSharpness then g_gameConfig.setHdSharpness(100) end
+        g_logger.info('HD sprites active: ' .. tostring(g_gameConfig.isHdSprites()))
+    end)
+    if not ok then
+        g_logger.warning("Unable to restore HD sprite preference: " .. tostring(err))
+    end
+end
 g_modules.ensureModuleLoaded('gamelib')
 g_modules.ensureModuleLoaded('modulelib')
 g_modules.ensureModuleLoaded("startup")

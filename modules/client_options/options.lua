@@ -609,6 +609,10 @@ function toggleAdvancedMode(enabled)
 end
 
 local function setupComboBox()
+	local classicButton = panels.graphicsPanel:recursiveGetChildById("activateClassicSprites")
+	local hdButton = panels.graphicsPanel:recursiveGetChildById("activateHdSprites")
+	if classicButton then classicButton.onClick = function() activateSpriteMode(false) end end
+	if hdButton then hdButton.onClick = function() activateSpriteMode(true) end end
 	local graphicsEngineCombobox = panels.graphicsPanel:recursiveGetChildById("graphicsEngine")
 	local antialiasingModeCombobox = panels.graphicsPanel:recursiveGetChildById("antialiasingMode")
 	local framesRarityCombobox = panels.interface:recursiveGetChildById("frames")
@@ -2323,22 +2327,17 @@ end
 -- when the settings are confirmed. Nil = the selection has not been touched since the last confirmation.
 pendingRenderBackendFrom = nil
 
-local function commitRenderBackendChange()
-	local from = pendingRenderBackendFrom
+local function commitRenderBackendChange(spriteRestart, spritesOnly)
+	local from = not spritesOnly and pendingRenderBackendFrom or nil
 
-	pendingRenderBackendFrom = nil
-
-	if from == nil then
-		return
-	end
+	if not spritesOnly then pendingRenderBackendFrom = nil end
 
 	local to = getOption("graphicsEngine")
-
-	if from == to or not g_configs.setRenderBackend then
-		return
+	local backendChanged = from ~= nil and from ~= to and g_configs.setRenderBackend
+	if backendChanged then
+		g_configs.setRenderBackend(GRAPHICS_ENGINE_BACKENDS[to] or "auto")
 	end
-
-	g_configs.setRenderBackend(GRAPHICS_ENGINE_BACKENDS[to] or "auto")
+	if not backendChanged and not spriteRestart then return end
 
 	local function doRestart()
 		if g_app and g_app.restart then
@@ -2361,7 +2360,7 @@ local function commitRenderBackendChange()
 		end
 
 		messageBox = displayGeneralBox(tr("Restart required"),
-			tr("Changing the graphics engine requires a client restart.\nYou are currently logged in - restart now?"), {
+			tr("Changing graphics settings requires a client restart.\nYou are currently logged in - restart now?"), {
 				{
 					text = tr("Restart"),
 					callback = function()
@@ -2379,9 +2378,16 @@ local function commitRenderBackendChange()
 	end
 end
 
+function activateSpriteMode(enabled)
+	local settings = g_configs.getSettings()
+	settings:setValue("hdSprites", enabled and "true" or "false")
+	settings:save()
+	commitRenderBackendChange(enabled ~= g_gameConfig.isHdSprites(), true)
+end
+
 function applyOptions()
 	commitDeferredOptions()
-	commitRenderBackendChange()
+	commitRenderBackendChange(false)
 
 	if applyChangedOptions then
 		applyChangedOptions()
@@ -2393,7 +2399,7 @@ end
 
 function okOptions()
 	commitDeferredOptions()
-	commitRenderBackendChange()
+	commitRenderBackendChange(false)
 
 	if applyChangedOptions then
 		applyChangedOptions()
@@ -2412,7 +2418,6 @@ function cancelOptions()
 	-- Cancelling: we do not save the backend and do not restart. The list value itself reverts
 	-- together with the rest of the deferred settings.
 	pendingRenderBackendFrom = nil
-
 	revertDeferredOptions()
 
 	if revertKeybindChanges then

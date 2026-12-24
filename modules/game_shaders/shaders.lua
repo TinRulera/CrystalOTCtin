@@ -5,6 +5,10 @@ local MAP_SHADERS = {
 		name = "Map - Default"
 	},
 	{
+		name = "Map - HD Sharpness",
+		frag = "shaders/fragment/hd_sharpness.frag"
+	},
+	{
 		tex1 = "images/clouds",
 		name = "Map - Fog",
 		frag = "shaders/fragment/fog.frag"

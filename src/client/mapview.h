@@ -44,7 +44,7 @@ public:
     uint8_t getLockedFirstVisibleFloor() const { return m_lockedFirstVisibleFloor; }
     uint8_t getCachedFirstVisibleFloor() const { return m_cachedFirstVisibleFloor; }
     uint8_t getCachedLastVisibleFloor() const { return m_cachedLastVisibleFloor; }
-    uint8_t getTileSize() const { return m_tileSize; }
+    uint16_t getTileSize() const { return m_tileSize; }
 
     void lockFirstVisibleFloor(uint8_t firstVisibleFloor);
     void unlockFirstVisibleFloor();

@@ -21,6 +21,7 @@
  */
 
 #include "mapview.h"
+#include "hdrenderscale.h"
 
 #include <framework/graphics/drawpoolmanager.h>
 
@@ -463,7 +464,13 @@ void MapView::updateRect(const Rect& rect) {
     if (m_posInfo.rect != rect || m_updateMapPosInfo) {
         m_updateMapPosInfo = false;
 
+        const auto scaleFor = [this](const Rect& area) {
+            return hd::mapScale(area.width(), area.height(), m_visibleDimension.width(), m_visibleDimension.height(), g_gameConfig.getSpriteSize());
+        };
+        const bool resizeHD = g_gameConfig.isHdSprites() && scaleFor(rect) != scaleFor(m_posInfo.rect);
         m_posInfo.rect = rect;
+        if (resizeHD)
+            updateGeometry(m_visibleDimension);
         m_posInfo.srcRect = calcFramebufferSource(rect.size());
         m_posInfo.drawOffset = m_posInfo.srcRect.topLeft();
         m_posInfo.horizontalStretchFactor = rect.width() / static_cast<float>(m_posInfo.srcRect.width());
@@ -482,7 +489,10 @@ void MapView::updateRect(const Rect& rect) {
 
 void MapView::updateGeometry(const Size& visibleDimension)
 {
-    float scaleFactor = m_antiAliasingMode == Otc::ANTIALIASING_SMOOTH_RETRO ? 2.f : 1.f;
+    // Texture resolution stays independent of framebuffer resolution.
+    float scaleFactor = g_gameConfig.isHdSprites()
+        ? hd::mapScale(m_posInfo.rect.width(), m_posInfo.rect.height(), visibleDimension.width(), visibleDimension.height(), g_gameConfig.getSpriteSize())
+        : (m_antiAliasingMode == Otc::ANTIALIASING_SMOOTH_RETRO ? 2.f : 1.f);
 
     auto maxAwareRange = std::max<size_t>(visibleDimension.width(), visibleDimension.height());
 
@@ -496,18 +506,24 @@ void MapView::updateGeometry(const Size& visibleDimension)
         scaleFactor /= 2;
     }
 
-    m_pool->setScaleFactor(scaleFactor);
-
-    m_posInfo.scaleFactor = scaleFactor;
-
-    const uint16_t tileSize = g_gameConfig.getSpriteSize() * m_pool->getScaleFactor();
     const auto& drawDimension = visibleDimension + 3;
+    const int maxTextureSize = g_graphics.getMaxTextureSize();
+    while (g_gameConfig.isHdSprites() && scaleFactor > 1.f &&
+        (drawDimension.width() * g_gameConfig.getSpriteSize() * scaleFactor > maxTextureSize ||
+         drawDimension.height() * g_gameConfig.getSpriteSize() * scaleFactor > maxTextureSize ||
+         drawDimension.width() * double(drawDimension.height()) * g_gameConfig.getSpriteSize() * g_gameConfig.getSpriteSize() * scaleFactor * scaleFactor > 32 * 1024 * 1024))
+        scaleFactor /= 2.f;
+
+    const uint16_t tileSize = g_gameConfig.getSpriteSize() * scaleFactor;
     const auto& bufferSize = drawDimension * tileSize;
 
     if (bufferSize.width() > g_graphics.getMaxTextureSize() || bufferSize.height() > g_graphics.getMaxTextureSize()) {
         g_logger.traceError("reached max zoom out");
         return;
     }
+
+    m_pool->setScaleFactor(scaleFactor);
+    m_posInfo.scaleFactor = scaleFactor;
 
     m_visibleDimension = visibleDimension;
     m_drawDimension = drawDimension;
@@ -523,7 +539,9 @@ void MapView::updateGeometry(const Size& visibleDimension)
         m_lightView->resize(lightSize, tileSize);
     }
 
-    g_mainDispatcher.addEvent([this, bufferSize] {
+    const bool smooth = g_gameConfig.isHdSprites() || m_antiAliasingMode != Otc::ANTIALIASING_DISABLED;
+    g_mainDispatcher.addEvent([this, bufferSize, smooth] {
+        m_pool->getFrameBuffer()->setSmooth(smooth);
         m_pool->getFrameBuffer()->resize(bufferSize);
     });
 
@@ -728,10 +746,6 @@ void MapView::setFloorViewMode(const Otc::FloorViewMode floorViewMode)
 void MapView::setAntiAliasingMode(const Otc::AntialiasingMode mode)
 {
     m_antiAliasingMode = mode;
-
-    g_mainDispatcher.addEvent([=, this] {
-        m_pool->getFrameBuffer()->setSmooth(mode != Otc::ANTIALIASING_DISABLED);
-    });
 
     updateGeometry(m_visibleDimension);
 }

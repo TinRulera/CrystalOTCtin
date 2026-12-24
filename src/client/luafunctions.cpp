@@ -469,6 +469,10 @@ void Client::registerLuaFunctions()
     g_lua.registerSingletonClass("g_gameConfig");
     g_lua.bindSingletonFunction("g_gameConfig", "loadFonts", &GameConfig::loadFonts, &g_gameConfig);
     g_lua.bindSingletonFunction("g_gameConfig", "getSpriteSize", &GameConfig::getSpriteSize, &g_gameConfig);
+    g_lua.bindSingletonFunction("g_gameConfig", "isHdSprites", &GameConfig::isHdSprites, &g_gameConfig);
+    g_lua.bindSingletonFunction("g_gameConfig", "getHdSharpness", &GameConfig::getHdSharpness, &g_gameConfig);
+    g_lua.bindSingletonFunction("g_gameConfig", "setHdSharpness", &GameConfig::setHdSharpness, &g_gameConfig);
+    g_lua.bindSingletonFunction("g_gameConfig", "setHdSprites", &GameConfig::setHdSprites, &g_gameConfig);
     g_lua.bindSingletonFunction("g_gameConfig", "isDrawingInformationByWidget", &GameConfig::isDrawingInformationByWidget, &g_gameConfig);
     g_lua.bindSingletonFunction("g_gameConfig", "isAdjustCreatureInformationBasedCropSize", &GameConfig::isAdjustCreatureInformationBasedCropSize, &g_gameConfig);
     g_lua.bindSingletonFunction("g_gameConfig", "isUseCropSizeForUIDraw", &GameConfig::isUseCropSizeForUIDraw, &g_gameConfig);
@@ -713,6 +717,7 @@ void Client::registerLuaFunctions()
         luabinder::bind_fun([](const std::shared_ptr<Creature>& obj, const std::string& name) { obj->setNameShader(name); }));
     g_lua.registerClassMemberFunction(stdext::demangle_class<Creature>(), "getNameShader",
         luabinder::bind_fun([](const std::shared_ptr<Creature>& obj) { return obj->getNameShader(); }));
+    g_lua.bindClassMemberFunction<Creature>("setDrawOutfitLayers", &Creature::setDrawOutfitLayers);
     g_lua.bindClassMemberFunction<Creature>("setDrawOutfitColor", &Creature::setDrawOutfitColor);
     g_lua.bindClassMemberFunction<Creature>("setDisableWalkAnimation", &Creature::setDisableWalkAnimation);
     g_lua.bindClassMemberFunction<Creature>("isDisabledWalkAnimation", &Creature::isDisabledWalkAnimation);

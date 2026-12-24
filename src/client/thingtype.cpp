@@ -1,3 +1,6 @@
+#include <mutex>
+#include "framework/core/resourcemanager.h"
+#include <atomic>
 /*
  * Copyright (c) 2010-2026 OTClient <https://github.com/edubart/otclient>
  *
@@ -28,14 +31,31 @@
 #include "lightview.h"
 #include "spriteappearances.h"
 #include "spritemanager.h"
+#include "spriteupscale.h"
 #include "framework/core/asyncdispatcher.h"
 #include "framework/core/filestream.h"
 #include "framework/graphics/drawpoolmanager.h"
 #include "framework/graphics/image.h"
+#include "framework/graphics/graphics.h"
 #include "framework/otml/otmlnode.h"
 #include <framework/core/graphicalapplication.h>
 
-const static TexturePtr m_textureNull;
+namespace {
+    // Keep CPU-heavy jobs out of the pool that schedules rendering and asset reads.
+    decltype(g_asyncDispatcher)& hdWorkers()
+    {
+        static decltype(g_asyncDispatcher) workers(2);
+        return workers;
+    }
+    std::atomic_bool stoppingHD{false};
+}
+
+void ThingType::stopHdWorkers()
+{
+    stoppingHD.store(true);
+    hdWorkers().purge();
+    hdWorkers().wait();
+}
 
 namespace {
     std::string_view categoryName(const ThingCategory category)
@@ -53,22 +73,23 @@ namespace {
 #ifdef FRAMEWORK_PROTOBUF
 void ThingType::accumulateTextureMemory(size_t& totalBytes, size_t& pendingBytes, size_t& textureCount) const
 {
-    for (const auto& data : m_textureData) {
-        if (!data.source)
+    for (const auto& slot : m_textureData) {
+        const auto data = slot.load();
+        if (!data)
             continue;
 
         ++textureCount;
 
-        const auto& size = data.source->getSize();
+        const auto& size = data->source->getSize();
         const size_t bytes = static_cast<size_t>(size.width()) * size.height() * 4;
 
         // We count only RESIDENT bytes: GL storage (m_id != 0) or CPU pixel copies.
         // In Vulkan mode the texture object has neither (the pixels live
         // in the Vulkan atlas) - summing the nominal w*h*4 produced a phantom ~46 MB.
-        if (!data.source->isEmpty())
+        if (!data->source->isEmpty())
             totalBytes += bytes;
 
-        if (data.source->hasPendingImage()) {
+        if (data->source->hasPendingImage()) {
             totalBytes += bytes;
             pendingBytes += bytes;
         }
@@ -110,8 +131,17 @@ void ThingType::unserializeAppearance(const uint16_t clientId, const ThingCatego
             const int groupPhases = std::max<int>(1, spritesPhases.size());
             m_animationPhases += groupPhases;
 
-            if (const auto& sheet = g_spriteAppearances.getSheetBySpriteId(spriteInfo.sprite_id(0), false)) {
-                m_size = sheet->getSpriteSize() / g_gameConfig.getSpriteSize();
+            // All phases share one frame size. A later group can use smaller sheets.
+            SpriteSheetPtr sheet;
+            for (const int spriteId : spriteInfo.sprite_id()) {
+                if (sheet && spriteId >= sheet->firstId && spriteId <= sheet->lastId)
+                    continue;
+                sheet = g_spriteAppearances.getSheetBySpriteId(spriteId, false);
+                if (sheet) {
+                    const auto size = sheet->getSpriteSize() / g_gameConfig.getSpriteSize();
+                    m_size.setWidth(std::max<int>(m_size.width(), size.width()));
+                    m_size.setHeight(std::max<int>(m_size.height(), size.height()));
+                }
             }
 
             // animations
@@ -141,8 +171,7 @@ void ThingType::unserializeAppearance(const uint16_t clientId, const ThingCatego
         }
 
         // When frame groups have different pattern dimensions (e.g. idle patternX=1 vs moving patternX=4),
-        // the sprite index formula breaks. Remap all groups to the maximum dimensions found across
-        // all frame groups: smaller groups repeat their sprites, larger groups are never truncated.
+        // the sprite index formula breaks. Expand the grid without inventing addon or mask sprites.
         if (fgInfos.size() > 1) {
             int tgtX = 1, tgtY = 1, tgtZ = 1, tgtL = 1;
             for (const auto& fg : fgInfos) {
@@ -172,6 +201,10 @@ void ThingType::unserializeAppearance(const uint16_t clientId, const ThingCatego
                             for (int y = 0; y < tgtY; ++y) {
                                 for (int x = 0; x < tgtX; ++x) {
                                     for (int l = 0; l < tgtL; ++l) {
+                                        if (m_category == ThingCategoryCreature && (y >= fg.numPatternY || l >= fg.layers)) {
+                                            m_spritesIndex.push_back(0);
+                                            continue;
+                                        }
                                         const int srcX = std::min(x, fg.numPatternX - 1);
                                         const int srcY = std::min(y, fg.numPatternY - 1);
                                         const int srcZ = std::min(z, fg.numPatternZ - 1);
@@ -194,7 +227,7 @@ void ThingType::unserializeAppearance(const uint16_t clientId, const ThingCatego
             }
         }
 
-        m_textureData.resize(m_animationPhases);
+        m_textureData = decltype(m_textureData)(m_animationPhases);
     }
 }
 
@@ -748,7 +781,7 @@ void ThingType::unserialize(const uint16_t clientId, const ThingCategory categor
             }
         }
     }
-    m_textureData.resize(m_animationPhases);
+    m_textureData = decltype(m_textureData)(m_animationPhases);
 }
 
 void ThingType::unserializeOtml(const OTMLNodePtr& node)
@@ -802,15 +835,16 @@ void ThingType::draw(const Point& dest, const int layer, const int xPattern, con
     // this line fixes a bug that makes them disappear while moving
     int animationFrameId = animationPhase % m_animationPhases;
 
-    const auto& texture = getTexture(animationFrameId);
-    if (!texture) {
+    const auto snapshot = getTextureData(animationFrameId);
+    if (!snapshot) {
         // Reset any pending onlyOnce state to prevent stale opacity/shader
         // from affecting subsequent draws when texture is still loading
         g_drawPool.resetOnlyOnceParameters();
         return; // texture might not exists, neither its rects.
     }
 
-    const auto& textureData = m_textureData[animationFrameId];
+    const auto& textureData = *snapshot;
+    const auto& texture = textureData.source;
 
     const uint32_t frameIndex = getTextureIndex(layer, xPattern, yPattern, zPattern);
     if (frameIndex >= textureData.pos.size()) {
@@ -818,10 +852,20 @@ void ThingType::draw(const Point& dest, const int layer, const int xPattern, con
         return;
     }
 
-    const auto& textureOffset = textureData.pos[frameIndex].offsets;
-    const auto& textureRect = textureData.pos[frameIndex].rects;
+    const auto& frame = textureData.pos[frameIndex];
+    const auto& textureOffset = frame.offsets;
+    const auto& logicalRect = frame.rects;
+    if (textureData.pixelScale > 1 && (frame.originRects.width() <= 0 || frame.originRects.height() <= 0)) {
+        g_drawPool.resetOnlyOnceParameters();
+        return;
+    }
+    const bool hd = textureData.pixelScale > 1;
+    // HD edge interpolation can extend beyond the original alpha crop.
+    const auto& drawRect = hd ? frame.originRects : logicalRect;
+    const Point drawOffset = hd ? Point(0, 0) : textureOffset;
+    const Rect textureRect(hd ? drawRect.topLeft() * textureData.pixelScale : drawRect.topLeft(), hd ? drawRect.size() * textureData.pixelScale : drawRect.size());
 
-    const Rect screenRect(dest + (textureOffset - m_displacement - (m_size.toPoint() - Point(1)) * g_gameConfig.getSpriteSize()) * g_drawPool.getScaleFactor(), textureRect.size() * g_drawPool.getScaleFactor());
+    const Rect screenRect(dest + (drawOffset - m_displacement - (m_size.toPoint() - Point(1)) * g_gameConfig.getSpriteSize()) * g_drawPool.getScaleFactor(), drawRect.size() * g_drawPool.getScaleFactor());
 
     if (drawThings && texture) {
         const auto& newColor = m_opacity < 1.0f ? Color(color, m_opacity) : color;
@@ -837,50 +881,53 @@ void ThingType::draw(const Point& dest, const int layer, const int xPattern, con
     }
 
     if (lightView && hasLight()) {
-        lightView->addLightSource(screenRect.center(), m_light);
+        const Rect lightRect(dest + (textureOffset - m_displacement - (m_size.toPoint() - Point(1)) * g_gameConfig.getSpriteSize()) * g_drawPool.getScaleFactor(), logicalRect.size() * g_drawPool.getScaleFactor());
+        lightView->addLightSource(hd && (logicalRect.width() <= 0 || logicalRect.height() <= 0) ? screenRect.center() : lightRect.center(), m_light);
     }
 }
 
-const TexturePtr& ThingType::getTexture(const int animationPhase)
+TexturePtr ThingType::getTexture(const int animationPhase)
 {
-    if (m_null) return m_textureNull;
+    const auto data = getTextureData(animationPhase);
+    return data ? data->source : nullptr;
+}
+
+ThingType::TextureSnapshot ThingType::getTextureData(const int animationPhase)
+{
+    if (m_null || animationPhase < 0 || static_cast<size_t>(animationPhase) >= m_textureData.size())
+        return {};
 
     m_lastTimeUsage.restart();
+    auto& slot = m_textureData[animationPhase];
+    if (auto current = slot.load())
+        return current;
 
-    auto& textureData = m_textureData[animationPhase];
-
-    if (textureData.source)
-        return textureData.source;
-
-    bool expected = false;
-    if (m_loading.compare_exchange_strong(expected, true, std::memory_order_acq_rel)) {
-        bool async = g_app.isLoadingAsyncTexture();
-        if (g_game.isUsingProtobuf() && g_drawPool.getCurrentType() == DrawPoolType::FOREGROUND)
-            async = false;
-
-        if (!async) {
+    if (!m_loading.exchange(true)) {
+        // Only native sprite assembly follows the client's synchronous UI policy.
+        const bool foreground = g_game.isUsingProtobuf() && g_drawPool.getCurrentType() == DrawPoolType::FOREGROUND;
+        if (foreground || !g_app.isLoadingAsyncTexture()) {
             loadTexture(animationPhase);
-            m_loading.store(false, std::memory_order_release);
-            return textureData.source;
+            m_loading.store(false);
+        } else {
+            g_asyncDispatcher.detach_task([self = static_self_cast<ThingType>(), animationPhase] {
+                self->loadTexture(animationPhase);
+                for (int i = 0; i < self->m_animationPhases; ++i)
+                    if (i != animationPhase)
+                        self->loadTexture(i);
+                self->m_loading.store(false);
+            });
         }
-
-        auto action = [this] {
-            for (int_fast8_t i = -1; ++i < m_animationPhases;)
-                loadTexture(i);
-            m_loading.store(false, std::memory_order_release);
-        };
-
-        g_asyncDispatcher.detach_task(std::move(action));
     }
-
-    return m_textureNull;
+    return slot.load();
 }
 
 void ThingType::loadTexture(const int animationPhase)
 {
-    auto& textureData = m_textureData[animationPhase];
-    if (textureData.source)
+    auto& slot = m_textureData[animationPhase];
+    if (slot.load())
         return;
+    auto native = std::make_shared<TextureData>();
+    auto& textureData = *native;
 
     // we don't need layers in common items, they will be pre-drawn
     int textureLayers = 1;
@@ -914,30 +961,39 @@ void ThingType::loadTexture(const int animationPhase)
                         if (protobufSupported) {
                             const uint32_t spriteIndex = getSpriteIndex(-1, -1, spriteMask ? 1 : l, x, y, z, animationPhase);
                             auto spriteId = m_spritesIndex[spriteIndex];
+                            // Zero denotes an empty layer. Keep its frame metadata for the HD atlas.
                             bool isLoading = false;
-                            const auto& spriteImage = g_sprites.getSpriteImage(spriteId, isLoading);
+                            const auto spriteImage = spriteId ? g_sprites.getSpriteImage(spriteId, isLoading) : nullptr;
 
                             if (isLoading)
                                 return;
 
-                            if (!spriteImage) {
+                            if (spriteId && !spriteImage) {
                                 g_logger.error("Failed to fetch sprite id {} for thing {} ({}, {}), layer {}, pattern {}x{}x{}, frame {}", spriteId, m_name, m_id, categoryName(m_category), l, x, y, z, animationPhase);
                                 return;
                             }
 
-                            // verifies that the first block in the lower right corner is transparent.
-                            if (!spriteImage || spriteImage->hasTransparentPixel()) {
+                            if (spriteImage) {
+                                const int tileSize = g_gameConfig.getSpriteSize();
+                                const Size frameSize = m_size * tileSize;
+                                const Size spriteSize = spriteImage->getSize();
+                                if (spriteSize.width() > frameSize.width() || spriteSize.height() > frameSize.height()) {
+                                    g_logger.error("Sprite {} exceeds the frame size for appearance {}", spriteId, m_id);
+                                    return;
+                                }
+
+                                if (spriteMask)
+                                    spriteImage->overwriteMask(maskColors[l - 1]);
+
+                                if (spriteMask || spriteImage->hasTransparentPixel() || spriteSize != frameSize)
+                                    fullImage->setTransparentPixel(true);
+
+                                const Point spritePos(frameSize.width() - spriteSize.width(),
+                                                      frameSize.height() - spriteSize.height());
+                                fullImage->blit(framePos + spritePos, spriteImage);
+                            } else {
                                 fullImage->setTransparentPixel(true);
                             }
-
-                            if (spriteMask) {
-                                spriteImage->overwriteMask(maskColors[(l - 1)]);
-                            }
-
-                            auto spriteSize = spriteImage->getSize() / g_gameConfig.getSpriteSize();
-
-                            const Point& spritePos = Point(m_size.width() - spriteSize.width(), m_size.height() - spriteSize.height()) * g_gameConfig.getSpriteSize();
-                            fullImage->blit(framePos + spritePos, spriteImage);
                         } else {
                             for (int h = 0; h < m_size.height(); ++h) {
                                 for (int w = 0; w < m_size.width(); ++w) {
@@ -998,29 +1054,92 @@ void ThingType::loadTexture(const int animationPhase)
     if (m_opaque == -1)
         m_opaque = !fullImage->hasTransparentPixel();
 
-    // buildMipmaps=false: mipmaps were computed on the CPU for EVERY thing texture and added ~33%
-    // to its size, and after atlasing they are unused anyway (the atlas samples 1:1, and map tiles
-    // are drawn at native scale). Pure waste of memory and load time.
-    //
-    // REJECTED: freeing the source texture after copying it into the atlas.
-    // Tempting (every animation phase is a separate GL object, and the atlas already has its pixels), but
-    // inspecting the draw path shows the source is NOT single-use:
-    //  1. DrawPool::getState() (drawpool.cpp) reaches for the source EVERY time the current
-    //     pool does not yet have an ENABLED atlas region - and a region only becomes enabled at
-    //     TextureAtlas::flush(), i.e. one frame later than the first draw.
-    //  2. There are TWO atlases (MAP and FOREGROUND) and they are independent. The same thing on the map
-    //     and in the backpack must be drawn into both, each at its own flush - from the same source.
-    //  3. Pools without an atlas (LIGHT, and also any for which TextureAtlas::canAdd() refuses -
-    //     e.g. a texture too large relative to the atlas) draw DIRECTLY from the source's GL id.
-    //     For them, freeing the source means instantly blank graphics.
-    //  4. TextureAtlas::removeTexture() only disables the region and puts it back into the reuse
-    //     pool, but does NOT clear Texture::m_atlas[type]. After such a removal (done e.g. by
-    //     setSmooth()) PoolState::execute sees a non-null but disabled region pointer and never
-    //     calls addTexture() again - such a texture draws from the source for the rest of its life.
-    // Each of these four points alone is enough for graphics to vanish once the source is freed,
-    // and the overriding requirement is "the client must look the same". So it stays as it was.
     textureData.source = std::make_shared<Texture>(fullImage, false, false);
-    textureData.source->allowAtlasCache();
+    // Bestiary previews can be rebuilt while the native sheet is replaced.
+    // Keep both generations owned by queued draws instead of caching an atlas region.
+    const bool hdEnabled = g_gameConfig.isHdSprites();
+    if (!hdEnabled || m_category != ThingCategoryCreature)
+        textureData.source->allowAtlasCache();
+    slot.store(native);
+
+    const int limit = g_graphics.getMaxTextureSize();
+    const int width = fullImage->getWidth(), height = fullImage->getHeight();
+    if (useCustomImage || !hdEnabled || g_gameConfig.getSpriteSize() != 32 ||
+        stoppingHD.load() || limit <= 0 || width > limit / 4 || height > limit / 4)
+        return;
+
+    const int factor = width <= limit / 8 && height <= limit / 8 && int64_t(width) * height <= 512 * 512 ? 8 : 4;
+    const bool recolored = m_category == ThingCategoryCreature && textureLayers > 1;
+    const size_t baseCount = m_numPatternX * m_numPatternY * m_numPatternZ;
+    const std::weak_ptr<ThingType> owner = static_self_cast<ThingType>();
+    const std::weak_ptr<const TextureData> generation = native;
+    hdWorkers().detach_task([owner, generation, fullImage, animationPhase, factor, recolored, baseCount,
+                             version = g_game.getClientVersion(), category = m_category, id = m_id,
+                             sharpness = g_gameConfig.getHdSharpness()] {
+        try {
+            auto expected = generation.lock();
+            if (!expected || stoppingHD.load())
+                return;
+            auto hd = std::make_shared<TextureData>();
+            hd->pos = expected->pos;
+            hd->pixelScale = factor;
+            const auto image = std::make_shared<Image>(fullImage->getSize() * factor);
+            image->setTransparentPixel(fullImage->hasTransparentPixel());
+            static const bool replacements = g_resources.directoryExists("/data/hd-sprites");
+            for (size_t frame = 0; frame < hd->pos.size(); ++frame) {
+                if (stoppingHD.load() || owner.expired() || expected.use_count() == 1)
+                    return;
+                const auto& rect = hd->pos[frame].originRects;
+                const int x = rect.left(), y = rect.top(), w = rect.width(), h = rect.height();
+                if (w <= 0 || h <= 0 || x < 0 || y < 0 || x + w > fullImage->getWidth() || y + h > fullImage->getHeight())
+                    return;
+                if (replacements && !recolored) {
+                    const auto path = fmt::format("/data/hd-sprites/{}/{}/{}/{}/{}.png",
+                                                  version, static_cast<int>(category), id, animationPhase, frame);
+                    if (g_resources.fileExists(path)) {
+                        const auto replacement = Image::load(path);
+                        if (replacement && replacement->getBpp() == 4 && replacement->getSize() == rect.size() * factor) {
+                            image->blit(rect.topLeft() * factor, replacement);
+                            image->setTransparentPixel(true);
+                            continue;
+                        }
+                    }
+                }
+                bool visible = false;
+                for (int row = 0; row < h && !visible; ++row) {
+                    const auto* pixels = fullImage->getPixel(x, y + row);
+                    for (int col = 0; col < w; ++col)
+                        if (pixels[col * 4 + 3]) {
+                            visible = true;
+                            break;
+                        }
+                }
+                if (!visible)
+                    continue;
+                const bool mask = recolored && frame >= baseCount;
+                if (!spriteupscale::scaleFrameInto(fullImage, image, x, y, w, h, x * factor, y * factor, factor, mask))
+                    return;
+                if (!mask && sharpness > 0)
+                    spriteupscale::remasterFrame(image, x * factor, y * factor, w * factor, h * factor, sharpness);
+            }
+
+            const auto self = owner.lock();
+            if (!self || stoppingHD.load())
+                return;
+            hd->source = std::make_shared<Texture>(image, false, false);
+            // Permit rectangular sheets up to 2 MiB. TextureAtlas::canAdd also checks coverage.
+            if (category != ThingCategoryCreature && int64_t(image->getWidth()) * image->getHeight() <= 512 * 1024)
+                hd->source->allowAtlasCache();
+            // An unload or reload invalidates this generation, even for the same appearance ID.
+            if (self->m_textureData[animationPhase].compare_exchange_strong(expected, hd)) {
+                static std::atomic_bool reported{false};
+                if (!reported.exchange(true))
+                    g_logger.info("HD sprites: asynchronous {}x atlas {}x{}", factor, image->getWidth(), image->getHeight());
+            }
+        } catch (const std::exception& e) {
+            g_logger.warning("HD sprite {} phase {} kept at native size: {}", id, animationPhase, e.what());
+        }
+    });
 }
 
 Size ThingType::getBestTextureDimension(int w, int h, const int count)
@@ -1089,11 +1208,12 @@ int ThingType::getExactSize(const int layer, const int xPattern, const int yPatt
     if (m_null)
         return 0;
 
-    if (!getTexture(animationPhase)) // we must calculate it anyway.
+    const auto data = getTextureData(animationPhase);
+    if (!data || data->pos.empty())
         return 0;
 
     const int frameIndex = getTextureIndex(layer, xPattern, yPattern, zPattern);
-    const auto& pos = m_textureData[animationPhase].pos;
+    const auto& pos = data->pos;
 
     const auto& textureDataPos = pos[std::min<int>(frameIndex, pos.size() - 1)];
     const auto& size = textureDataPos.originRects.size() - textureDataPos.offsets.toSize();
@@ -1116,10 +1236,13 @@ int ThingType::getExactHeight()
     if (m_exactHeight != 0)
         return m_exactHeight;
 
-    getTexture(0);
+    const auto data = getTextureData(0);
+    if (!data || data->pos.empty())
+        return 0;
+
     const int frameIndex = getTextureIndex(0, 0, 0, 0);
 
-    const auto& textureDataPos = m_textureData[0].pos[frameIndex];
+    const auto& textureDataPos = data->pos[frameIndex];
     const Size& size = textureDataPos.originRects.size() - textureDataPos.offsets.toSize();
     return m_exactHeight = size.height();
 }
@@ -1313,6 +1436,17 @@ void ThingType::exportImage(const std::string& fileName)
             for (int x = 0; x < m_numPatternX; ++x) {
                 for (int l = 0; l < m_layers; ++l) {
                     for (int a = 0; a < m_animationPhases; ++a) {
+                        if (g_game.isUsingProtobuf()) {
+                            const auto sprite = g_sprites.getSpriteImage(m_spritesIndex[getSpriteIndex(-1, -1, l, x, y, z, a)]);
+                            if (!sprite)
+                                throw Exception("cannot export missing sprite for appearance {}", m_id);
+                            const int tile = g_gameConfig.getSpriteSize();
+                            const Point framePos(tile * m_size.width() * (x + m_numPatternX * l),
+                                tile * m_size.height() * (y + m_numPatternY * a + m_numPatternY * m_animationPhases * z));
+                            image->blit(framePos + Point(tile * m_size.width() - sprite->getWidth(),
+                                tile * m_size.height() - sprite->getHeight()), sprite);
+                            continue;
+                        }
                         for (int w = 0; w < m_size.width(); ++w) {
                             for (int h = 0; h < m_size.height(); ++h) {
                                 image->blit(Point(g_gameConfig.getSpriteSize() * (m_size.width() - w - 1 + m_size.width() * x + m_size.width() * m_numPatternX * l),

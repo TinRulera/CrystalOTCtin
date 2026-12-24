@@ -47,7 +47,11 @@ void TextureManager::terminate()
     }
     m_textures.clear();
     m_animatedTextures.clear();
-    m_matrixCache.objects.clear();
+    {
+        std::unique_lock lock(m_matrixCache.mutex);
+        m_matrixCache.indexMap.clear();
+        m_matrixCache.objects.clear();
+    }
     m_emptyTexture = nullptr;
 }
 
@@ -203,19 +207,22 @@ Matrix3 toMatrix(const Size& size, const bool upsideDown) {
 }
 
 const Matrix3* TextureManager::getMatrixById(uint16_t id) {
+    // Matrix objects stay at stable addresses until renderer shutdown.
+    std::shared_lock lock(m_matrixCache.mutex);
     return id < m_matrixCache.objects.size() ? m_matrixCache.objects[id].get() : nullptr;
 }
 
 uint16_t TextureManager::getMatrixId(const Size& size, bool upsidedown) {
     const uint64_t hash = (static_cast<uint64_t>(size.height()) << 33) | (static_cast<uint64_t>(size.width()) << 1) | (upsidedown ? 1 : 0);
+    std::unique_lock lock(m_matrixCache.mutex);
     auto it = m_matrixCache.indexMap.find(hash);
     if (it != m_matrixCache.indexMap.end()) {
         return it->second;
     }
 
     const auto id = m_matrixCache.objects.size();
-    m_matrixCache.indexMap[hash] = id;
     m_matrixCache.objects.emplace_back(std::make_unique<Matrix3>(toMatrix(size, upsidedown)));
+    m_matrixCache.indexMap.emplace(hash, static_cast<uint16_t>(id));
 
     return id;
 }

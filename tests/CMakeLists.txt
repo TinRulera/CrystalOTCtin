@@ -70,3 +70,7 @@ add_subdirectory(cyclopedia)
 if(TOGGLE_RMLUI AND TOGGLE_FRAMEWORK_GRAPHICS AND NOT WASM)
     add_subdirectory(rml)
 endif()
+
+if(TOGGLE_FRAMEWORK_GRAPHICS)
+    otclient_add_gtest(spriteupscale_tests spriteupscale_test.cpp)
+endif()

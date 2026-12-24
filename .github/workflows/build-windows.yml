@@ -14,10 +14,11 @@ on:
       - "tools/ci/**"
       - ".github/workflows/build-windows.yml"
   push:
-    branches: [main, "15.33", "ci/**"]
+    branches: [main, "15.33", "ci/**", "1511"]
     paths:
       - "src/**"
       - "cmake/**"
+      - "tests/**"
       - "vcpkg.json"
       - "vcpkg-configuration.json"
       - "vcpkg-overlays/**"
