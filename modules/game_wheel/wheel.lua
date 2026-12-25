@@ -21,7 +21,13 @@ if not SkillwheelStringsLibrary then
 	SkillwheelStringsLibrary = {}
 end
 
+local modernLayout
 local function onGameStart()
+    if Vessels1540.enabled() then
+        WheelOfDestiny.presetsReady = false
+        WheelOfDestiny.internalPreset = {}
+        return
+    end
 	if g_game.getClientVersion() >= 1310 then
 		local ret = WheelOfDestiny.loadWheelPresets()
 
@@ -40,7 +46,14 @@ end
 -- in RAM + ~500 decodes) into a window that init hides anyway - EVERY client startup paid
 -- for this, including the login screen itself.
 function ensureWheelWindows()
-	if wheelWindow then
+    if wheelWindow and modernLayout ~= Vessels1540.enabled() then
+        wheelWindow:destroy()
+        newPresetWindow:destroy()
+        renamePresetWindow:destroy()
+        wheelWindow = nil
+    end
+    modernLayout = Vessels1540.enabled()
+    if wheelWindow then
 		return
 	end
 

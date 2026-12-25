@@ -44,6 +44,11 @@ namespace Proto
 
     enum GameServerOpcodes : uint8_t
     {
+        GameServerKeyframeBegin = 1,
+        GameServerKeyframeEnd = 2,
+        GameServerSessionCreatureData = 3,
+        GameServerSessionDumpStart = 4,
+        GameServerSessionDumpMarker = 5,
         GameServerUnlockedSpells = 46,
         GameServerStop = 188,
         GameServerExivaSuppressed = 201,

@@ -326,22 +326,16 @@ function GemAtelier.showGems(selectFirst, lastIndex)
 end
 
 function GemAtelier.matchGemText(data)
-	local descriptions = {
-		RegularGemDescription[data.lesserBonus].text,
-		cachedBasicMods[data.lesserBonus].tooltip
-	}
+	local descriptions = {}
+    local function add(info, cached)
+        if info and info.text then table.insert(descriptions, info.text) end
+        if cached and cached.tooltip then table.insert(descriptions, cached.tooltip) end
+    end
+    add(RegularGemDescription[data.lesserBonus], cachedBasicMods[data.lesserBonus])
+    if data.gemType >= 1 then add(RegularGemDescription[data.regularBonus], cachedBasicMods[data.regularBonus]) end
+    if data.gemType >= 2 then add(SupremeGemDescription[data.supremeBonus], cachedSupremeMods[data.supremeBonus]) end
 
-	if data.gemType > 0 then
-		table.insert(descriptions, RegularGemDescription[data.regularBonus].text)
-		table.insert(descriptions, cachedBasicMods[data.regularBonus].tooltip)
-	end
-
-	if data.gemType > 1 then
-		table.insert(descriptions, SupremeGemDescription[data.supremeBonus].text)
-		table.insert(descriptions, cachedSupremeMods[data.supremeBonus].tooltip)
-	end
-
-	for _, text in pairs(descriptions) do
+    for _, text in pairs(descriptions) do
 		if matchText(currentSearchText, text) then
 			return true
 		end
@@ -398,7 +392,6 @@ function GemAtelier.setupGemWidget(widget, data)
 	widget.gemRevelationItem:setTooltip(tmpData.name:gsub(" %(x 0%)", ""))
 
 	if GemAtelier.isGemEquipped(data.gemID) then
-		widget.gemDomainImage:setVisible(true)
 		widget.gemDomainImage:setVisible(not Vessels1540.enabled())
 		widget.gemDomainImage:setImageClip(data.gemDomain * 26 .. " 0 26 26")
 	end

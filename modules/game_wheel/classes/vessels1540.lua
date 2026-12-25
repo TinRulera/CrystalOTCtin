@@ -177,7 +177,7 @@ function V.render(panel)
         button.socket:setImageSource("/images/game/wheel/backdrop_skillwheel_socket_" .. (i <= unlocked and "active" or "inactive"))
         button.socket.stone:setVisible(gem ~= nil)
         if gem then
-            button.socket.stone:setImageClip((tier*32) .. " " .. ((WheelOfDestiny.vocationId-1)*32) .. " 32 32")
+            button.socket.stone:setImageClip(((WheelOfDestiny.vocationId-1)*384 + tier*32) .. " 0 32 32")
         end
         button.state:setText(i > unlocked and tr("Locked") or gem and tr("Equipped") or tr("Empty"))
         button.state:setColor(i > unlocked and "#888888" or gem and "#91df9d" or "#dfc481")
@@ -206,7 +206,8 @@ function V.encode(preset)
     local payload = wheelPresetCodec(table.concat(bytes), true)
     if payload == "" then return "" end
     local code = base64.encode(payload):gsub("%+", "-"):gsub("/", "_"):gsub("=+$", "")
-    return V.prefix(WheelOfDestiny.vocationId) .. code
+    local prefix = V.prefix(preset.vocationId or WheelOfDestiny.vocationId)
+    return prefix and (prefix .. code) or ""
 end
 
 function V.decode(compressed)

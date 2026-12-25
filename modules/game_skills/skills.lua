@@ -73,6 +73,7 @@ function init()
 	})
 	connect(g_game, {
 		onGameStart = online,
+        onMagicLevelBonusesChange = onMagicLevelBonusesChange,
 		onGameEnd = offline
 	})
 	g_ui.importStyle("skills_widgets")
@@ -175,6 +176,7 @@ function terminate()
 	})
 	disconnect(g_game, {
 		onGameStart = online,
+        onMagicLevelBonusesChange = onMagicLevelBonusesChange,
 		onGameEnd = offline
 	})
 	Keybind.delete("Windows", "Show/hide skills windows")
@@ -695,7 +697,7 @@ local skillRawPercents = {}
 
 local function skillPercentForBar(rawPercent)
 	rawPercent = rawPercent or 0
-	if rawPercent > 100 then
+	if g_game.getClientVersion() >= 1540 or rawPercent > 100 then
 		return math.floor(rawPercent / 100)
 	end
 	return math.floor(rawPercent)
@@ -703,7 +705,7 @@ end
 
 local function skillPercentToGoFormatted(rawPercent)
 	rawPercent = rawPercent or 0
-	if rawPercent > 100 then
+	if g_game.getClientVersion() >= 1540 or rawPercent > 100 then
 		return string.format("%.2f", 100 - rawPercent / 100)
 	end
 	return string.format("%.2f", 100 - rawPercent)
@@ -2078,7 +2080,10 @@ function updateXpGainRateWidgetFromData(xpGainRateWidget, rates, context)
 
 	local baseRate = rates.base or 100
 	local expRateTotal = baseRate + (rates.lowLevel or 0) + (rates.xpBoost or 0) + (rates.voucher or 0)
-	local staminaMultiplier = rates.staminaMultiplier or 100
+	if g_game.getClientVersion() >= 1540 then
+        expRateTotal = expRateTotal + (rates.daily or 0) + (rates.calendar or 0)
+    end
+    local staminaMultiplier = rates.staminaMultiplier or 100
 
 	expRateTotal = expRateTotal * staminaMultiplier / 100
 
@@ -2096,7 +2101,14 @@ function updateXpGainRateWidgetFromData(xpGainRateWidget, rates, context)
 		tooltip = tooltip .. string.format("\n- XP Boost: %d%% (%s h remaining)", rates.xpBoost, formatTimeBySeconds(context.xpBoostRemainingSeconds or 0))
 	end
 
-	if staminaMultiplier > 100 then
+	if (rates.daily or 0) > 0 or (rates.dailyTime or 0) > 0 then
+        tooltip = tooltip .. string.format("\n- Daily Reward: %d%% (%s)", rates.daily, rates.daily == 0 and tr("paused") or formatTimeBySeconds(rates.dailyTime))
+    end
+    if (rates.calendar or 0) > 0 then
+        tooltip = tooltip .. string.format("\n- Anniversary Calendar: %d%%", rates.calendar)
+    end
+
+    if staminaMultiplier > 100 then
 		tooltip = tooltip .. string.format("\n- Stamina multiplier: x%.1f (%s h remaining)", staminaMultiplier / 100, formatTimeByMinutes(math.max(0, (context.staminaMinutes or 0) - 2340)))
 	end
 
@@ -2120,6 +2132,9 @@ function updateXpGainRateWidget(xpGainRateWidget, localPlayer)
 
 	updateXpGainRateWidgetFromData(xpGainRateWidget, {
 		base = ExpRating[ExperienceRate.BASE] or 100,
+        daily = ExpRating[ExperienceRate.DAILY_REWARD] or 0,
+        dailyTime = ExpRating[ExperienceRate.DAILY_SECONDS] or 0,
+        calendar = ExpRating[ExperienceRate.CALENDAR] or 0,
 		lowLevel = ExpRating[ExperienceRate.LOW_LEVEL] or 0,
 		xpBoost = ExpRating[ExperienceRate.XP_BOOST] or 0,
 		voucher = ExpRating[ExperienceRate.VOUCHER] or 0,

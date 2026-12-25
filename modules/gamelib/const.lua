@@ -455,6 +455,9 @@ StoreConst = {
 	InstantRewardAccess = 233
 }
 ExperienceRate = {
+    DAILY_REWARD = 5,
+    DAILY_SECONDS = 6,
+    CALENDAR = 7,
 	STAMINA_MULTIPLIER = 4,
 	XP_BOOST = 3,
 	LOW_LEVEL = 2,

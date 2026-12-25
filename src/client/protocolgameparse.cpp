@@ -72,6 +72,22 @@ void ProtocolGame::parseMessage(const InputMessagePtr& msg)
             // restore read pos
 
             switch (opcode) {
+                case Proto::GameServerKeyframeBegin:
+                case Proto::GameServerKeyframeEnd:
+                    break;
+                case Proto::GameServerSessionCreatureData:
+                    getCreature(msg, Proto::UnknownCreature);
+                    break;
+                case Proto::GameServerSessionDumpStart:
+                    msg->getU32();
+                    msg->getU16();
+                    for (int i = 0; i < 3; ++i)
+                        msg->getDouble();
+                    break;
+                case Proto::GameServerSessionDumpMarker:
+                    if (msg->getU8() == 0)
+                        msg->getU8();
+                    break;
                 case Proto::GameServerUnlockedSpells: {
                     const auto count = msg->getU16();
                     std::vector<uint16_t> spells;
@@ -85,7 +101,7 @@ void ProtocolGame::parseMessage(const InputMessagePtr& msg)
                     g_lua.callGlobalField("g_game", "onCloseRewardWall");
                     break;
                 case Proto::GameServerStop:
-                    g_lua.callGlobalField("g_game", "onServerStop");
+                    m_localPlayer->stopAutoWalk();
                     break;
                 case Proto::GameServerExivaSuppressed:
                     g_lua.callGlobalField("g_game", "onExivaSuppressed");
@@ -2732,6 +2748,12 @@ void ProtocolGame::parsePlayerStats(const InputMessagePtr& msg) const
         }
     }
 
+    if (g_game.getClientVersion() >= 1540) {
+        m_localPlayer->setExperienceRate(Otc::EXP_DAILY_REWARD, msg->getU16());
+        m_localPlayer->setExperienceRate(Otc::EXP_DAILY_SECONDS, msg->getU16());
+        m_localPlayer->setExperienceRate(Otc::EXP_CALENDAR, msg->getU16());
+    }
+
     m_localPlayer->setHealth(health, maxHealth);
     m_localPlayer->setFreeCapacity(freeCapacity);
     m_localPlayer->setTotalCapacity(totalCapacity);
@@ -2801,7 +2823,15 @@ void ProtocolGame::parsePlayerSkills(const InputMessagePtr& msg) const
         }
     }
 
-    if (g_game.getFeature(Otc::GameConcotions)) {
+    if (g_game.getClientVersion() >= 1540) {
+        std::vector<std::tuple<uint8_t, int16_t>> bonuses;
+        const int count = msg->getU8();
+        for (int i = 0; i < count; ++i) {
+            const auto element = msg->getU8();
+            bonuses.emplace_back(element, static_cast<int16_t>(msg->getU16()));
+        }
+        g_lua.callGlobalField("g_game", "onMagicLevelBonusesChange", m_localPlayer, bonuses);
+    } else if (g_game.getFeature(Otc::GameConcotions)) {
         msg->getU8();
     }
 

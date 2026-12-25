@@ -59,6 +59,9 @@ end
 
 WheelOfDestiny = { atelierGems = gems, vocationId = 1 }
 
+local version = 1530
+g_game = { getClientVersion = function() return version end }
+loadFile("modules/game_wheel/classes/vessels1540.lua")
 loadFile("modules/game_wheel/classes/gematelier.lua")
 assert(type(GemAtelier) == "table" and type(GemAtelier.showGems) == "function", "GemAtelier.showGems missing")
 assert(type(GemAtelier.onGemRevealed) == "function", "GemAtelier.onGemRevealed missing")
@@ -117,4 +120,13 @@ GemAtelier.showGems()
 check("6: page kept", shownIds()[1], 30)
 check("6: default selection", gemList.focused and gemList.focused.gemID, 30)
 
+version = 1540
+GemAtelier.onGemRevealed(23)
+GemAtelier.showGems()
+check("15.40 page size", #gemList.children, 12)
+check("15.40 first", shownIds()[1], 12)
+check("15.40 selected", gemList.focused.gemID, 23)
+GemAtelier.onGemRevealed(24)
+GemAtelier.showGems()
+check("15.40 next page", shownIds()[1], 24)
 print("gem_atelier_reveal_test: ok")

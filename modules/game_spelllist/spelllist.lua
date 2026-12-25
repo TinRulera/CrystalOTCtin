@@ -561,6 +561,22 @@ function onSearchEditClick()
 	focusSpellListSearch(true)
 end
 
+local spellChanges, selectedRow = {}, nil
+
+local function receiveSpellChanges(changes)
+    spellChanges = {}
+    if g_game.getClientVersion() < 1540 then return end
+    for _, entry in ipairs(changes) do
+        local id, kind, delta = entry[1], entry[2], entry[3]
+        local values = spellChanges[id] or {}
+        values[kind] = (values[kind] or 0) + delta
+        spellChanges[id] = values
+    end
+    if selectedRow and not selectedRow:isDestroyed() and t_spelllist:isVisible() then
+        onSelectedSpell(nil, selectedRow)
+    end
+end
+
 function init()
 	t_spelllist = g_ui.displayUI("spelllist")
 
@@ -569,7 +585,8 @@ function init()
 	addEvent(setupSearchField)
 	connect(g_game, {
 		onGameStart = online,
-		onGameEnd = offline
+		onSpellDataModification = receiveSpellChanges,
+        onGameEnd = offline
 	})
 	connect(LocalPlayer, {
 		onSpellsChange = onSpellsChange,
@@ -596,7 +613,8 @@ function terminate()
 
 	disconnect(g_game, {
 		onGameStart = online,
-		onGameEnd = offline
+		onSpellDataModification = receiveSpellChanges,
+        onGameEnd = offline
 	})
 	disconnect(LocalPlayer, {
 		onSpellsChange = onSpellsChange,
@@ -742,6 +760,7 @@ function online()
 end
 
 function offline()
+    spellChanges, selectedRow = {}, nil
 	spellListData = {}
 	rootPanel = nil
 
@@ -981,6 +1000,7 @@ local function updateShowMoreButton(enabled)
 end
 
 function onSelectedSpell(list, focused, oldFocus)
+    selectedRow = focused
 	if not focused then
 		selectedSpellData = nil
 
@@ -1011,16 +1031,23 @@ function onSelectedSpell(list, focused, oldFocus)
 
 	t_spelllist:recursiveGetChildById("formula"):setText(focused.spellData.words)
 	t_spelllist:recursiveGetChildById("type"):setText(focused.spellData.type)
-	t_spelllist:recursiveGetChildById("mana"):setText(tr("%s / %s", focused.spellData.mana, focused.spellData.soul))
+	local changes = spellChanges[focused.spellData.id] or {}
+    local mana = focused.spellData.mana
+    if tonumber(mana) then mana = math.max(0, tonumber(mana) + (changes[0] or 0)) end
+    t_spelllist:recursiveGetChildById("mana"):setText(tr("%s / %s", mana, focused.spellData.soul))
 	t_spelllist:recursiveGetChildById("lvlMin"):setText(focused.spellData.level)
 
-	local cooldownTime = focused.spellData.exhaustion / 1000
+	local cooldownTime = math.max(0, focused.spellData.exhaustion + (changes[1] or 0)) / 1000
 	local cooldownDesc = cooldownTime > 60 and cooldownTime / 60 .. "min 0s" or cooldownTime .. "s"
 	local groupDesc = ""
 	local vocationDesc = ""
 
-	for i, v in pairs(focused.spellData.group) do
-		cooldownDesc = cooldownDesc .. " / " .. v / 1000 .. "s"
+	local groupIds = {}
+    for id in pairs(focused.spellData.group) do table.insert(groupIds, id) end
+    table.sort(groupIds)
+    for position, i in ipairs(groupIds) do
+        local v = math.max(0, focused.spellData.group[i] + (changes[position+1] or 0))
+        cooldownDesc = cooldownDesc .. " / " .. v / 1000 .. "s"
 		groupDesc = groupDesc .. SpellGroups[i] .. ", "
 	end
 

@@ -56,7 +56,7 @@ function WheelOfDestiny.setPreviewMode(enabled)
 	if enabled then
 		wheelWindow:setText(tr("Wheel of Destiny - Preview"))
 	else
-		wheelWindow:setText(tr("Wheel Of Destiny"))
+		wheelWindow:setText(tr("Wheel of Destiny"))
 	end
 
 	if wheelWindow.reset then
@@ -937,6 +937,14 @@ end
 
 function WheelOfDestiny.onDestinyWheel(playerId, canView, changeState, vocationId, points, scrollPoints, pointInvested, usedPromotionScrolls, equipedGems, atelierGems, basicUpgraded, supremeUpgraded, earnedFromAchievements)
     Vessels1540.configure()
+    if Vessels1540.enabled() and canView ~= 0 then
+        WheelOfDestiny.atelierGems = atelierGems or {}
+        WheelOfDestiny.points = points
+        if not WheelOfDestiny.presetsReady then
+            WheelOfDestiny.loadWheelPresets()
+            WheelOfDestiny.presetsReady = true
+        end
+    end
 	local isPreviewRequest = canView == 0 or not table.isIn({
 		1,
 		2,
@@ -2233,7 +2241,7 @@ function WheelOfDestiny.create(playerId, canView, changeState, vocationId, point
 		local player = g_game.getLocalPlayer()
 
 		if player then
-			WheelOfDestiny.vocationId = translateWheelVocation[player:getVocation()]
+			WheelOfDestiny.vocationId = translateWheelVocation(player:getVocation())
 		end
 	end
 
@@ -3831,7 +3839,7 @@ function WheelOfDestiny.loadWheelPresets()
 		presets = {
 			{
 				name = "Default-Preset",
-				exportString = defaultExportString[playerVocation]
+				exportString = Vessels1540.enabled() and Vessels1540.encode({pointInvested={}, vocationId=playerVocation}) or defaultExportString[playerVocation]
 			}
 		}
 	}
