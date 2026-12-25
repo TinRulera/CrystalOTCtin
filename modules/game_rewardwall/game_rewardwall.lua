@@ -835,6 +835,7 @@ local function disconnectOnServerError()
 end
 
 local function onCloseRewardWall()
+    if g_game.getClientVersion() >= 1540 then return Rewards1540.close() end
 	if claimPending then
 		hide(false)
 
@@ -857,6 +858,7 @@ local function onCloseRewardWall()
 end
 
 local function onOpenRewardWall(bonusShrines, nextRewardTime, dayStreakDay, wasDailyRewardTaken, errorMessage, tokens, timeLeft, dayStreakLevel, canGetReward)
+    if g_game.getClientVersion() >= 1540 then return Rewards1540.open(bonusShrines, nextRewardTime, dayStreakDay, wasDailyRewardTaken, errorMessage, tokens, timeLeft, dayStreakLevel, canGetReward) end
 	if claimCloseResetEvent then
 		removeEvent(claimCloseResetEvent)
 
@@ -898,6 +900,10 @@ end
 
 local function onRewardHistory(rewardHistory)
 	local transferHistory = rewardWallController.ui.historyPanel.historyList.List
+    if g_game.getClientVersion() >= 1540 then
+        transferHistory = Rewards1540.historyList()
+        if not transferHistory then return end
+    end
 
 	transferHistory:destroyChildren()
 
@@ -923,6 +929,7 @@ local function onRewardHistory(rewardHistory)
 end
 
 function show()
+    if g_game.getClientVersion() >= 1540 then return Rewards1540.toggle() end
 	if not rewardWallController.ui then
 		return
 	end
@@ -953,6 +960,7 @@ function hide(bool)
 end
 
 function toggle()
+    if g_game.getClientVersion() >= 1540 then return Rewards1540.toggle() end
 	if not rewardWallController.ui then
 		return
 	end
@@ -1134,6 +1142,7 @@ function rewardWallController:onInit()
 		onOpenRewardWall = onOpenRewardWall,
 		onCloseRewardWall = onCloseRewardWall,
 		onDailyReward = onDailyReward,
+        onDailyReward1540 = Rewards1540.receive,
 		onRewardHistory = onRewardHistory,
 		onRestingAreaState = onRestingAreaState,
 		onDailyRewardCollectionState = onDailyRewardCollectionState
@@ -1142,6 +1151,7 @@ function rewardWallController:onInit()
 end
 
 function rewardWallController:onTerminate()
+    Rewards1540.reset()
 	stopDailyRewardSlotTimer()
 	stopRestingAreaTimer()
 
@@ -1165,6 +1175,7 @@ function rewardWallController:onGameStart()
 end
 
 function rewardWallController:onGameEnd()
+    Rewards1540.reset()
 	stopDailyRewardSlotTimer()
 	stopRestingAreaTimer()
 

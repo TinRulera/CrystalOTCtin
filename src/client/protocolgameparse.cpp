@@ -4690,8 +4690,13 @@ namespace
         }
     }
 
-    uint16_t getTaskBoardTalismanBonusHundredths(const uint8_t level, const uint8_t pathIndex)
+    uint16_t getTaskBoardTalismanBonusHundredths(const uint16_t level, const uint8_t pathIndex)
     {
+        if (g_game.getClientVersion() >= 1540) {
+            const int n = std::min<int>(355, level);
+            const int bonus = 250 + 50 * std::min(n, 15) + 25 * std::clamp(n - 15, 0, 40) + 10 * std::max(n - 55, 0);
+            return static_cast<uint16_t>(pathIndex == 3 ? 2 * bonus : bonus);
+        }
         if (level == 0) {
             return 0;
         }
@@ -4741,6 +4746,8 @@ namespace
     {
         return {
             { "rerollPoints", header.rerollPoints },
+            { "rerollLimit", header.rerollLimit },
+            { "eliteEnabled", header.eliteEnabled },
             { "claimDaily", header.claimDaily },
             { "difficulty", header.difficulty }
         };
@@ -4755,6 +4762,8 @@ namespace
             { "totalKills", monster.totalKills },
             { "rewardXp", monster.rewardXp },
             { "rewardPoints", monster.rewardPoints },
+            { "dust", monster.dust }, { "elite", monster.elite }, { "elitePoints", monster.elitePoints },
+            { "escalated", monster.escalated }, { "bestiaryCompleted", monster.bestiaryCompleted },
             { "rewardReroll", monster.rewardReroll },
             { "rarity", monster.rarity },
             { "isActive", monster.isActive },
@@ -4882,6 +4891,7 @@ void ProtocolGame::parseTaskBoardBountyData(const InputMessagePtr& msg)
     const uint8_t offerCount = msg->getU8();
     monsters.reserve(offerCount);
     const bool hasSingleOffer = offerCount == 1;
+    const bool modern = g_game.getClientVersion() >= 1540;
 
     for (auto i = 0; std::cmp_less(i, offerCount); ++i) {
         TaskBoardBountyMonsterData monster;
@@ -4889,6 +4899,24 @@ void ProtocolGame::parseTaskBoardBountyData(const InputMessagePtr& msg)
         monster.raceId = msg->getU16();
         monster.totalKills = msg->getU16();
         monster.rewardXp = msg->getU32();
+        if (modern) {
+            const auto eliteXp = msg->getU32();
+            monster.rewardPoints = msg->getU16();
+            monster.currentKills = msg->getU16();
+            const auto state = msg->getU8();
+            monster.isActive = state == 1 || state == 2;
+            monster.isCompleted = state == 2;
+            monster.rarity = msg->getU8();
+            monster.elite = msg->getU8();
+            monster.dust = msg->getU16();
+            monster.escalated = msg->getU8();
+            monster.bestiaryCompleted = msg->getU8();
+            monster.elitePoints = msg->getU16();
+            if (monster.elite)
+                monster.rewardXp = eliteXp;
+            monsters.push_back(monster);
+            continue;
+        }
         monster.rewardPoints = msg->getU8();
         monster.currentKills = msg->getU16();
         msg->getU8(); // claim reward state (used by retail client button state)
@@ -4905,20 +4933,23 @@ void ProtocolGame::parseTaskBoardBountyData(const InputMessagePtr& msg)
     headerData.claimDaily = rerollMode == Otc::TASK_BOARD_BOUNTY_REROLL_DAILY_CLAIMABLE ? 1 : 0;
     headerData.difficulty = std::clamp<uint8_t>(msg->getU8() + 1, 1, 4);
 
+    if (modern)
+        headerData.eliteEnabled = msg->getU8();
     talismans.reserve(TASK_BOARD_TALISMAN_PATHS);
     for (uint8_t i = 0; std::cmp_less(i, TASK_BOARD_TALISMAN_PATHS); ++i) {
         TaskBoardTalismanData talisman;
-        const uint8_t currentLevel = msg->getU8();
-        msg->getU8(); // multiplier2 is unused on server
+        const uint16_t currentLevel = modern ? msg->getU16() : msg->getU8();
+        if (!modern)
+            msg->getU8();
         talisman.isActiveUpgrade = msg->getU8();
         talisman.upgradeCost = msg->getU16();
         talisman.currentValue = getTaskBoardTalismanBonusHundredths(currentLevel, i);
 
-        const uint8_t maxLevel = getTaskBoardTalismanMaxLevel(i);
+        const uint16_t maxLevel = modern ? 355 : getTaskBoardTalismanMaxLevel(i);
         if (currentLevel >= maxLevel || talisman.upgradeCost == 0) {
             talisman.nextValue = 0;
         } else {
-            talisman.nextValue = getTaskBoardTalismanBonusHundredths(static_cast<uint8_t>(currentLevel + 1), i);
+            talisman.nextValue = getTaskBoardTalismanBonusHundredths(static_cast<uint16_t>(currentLevel + 1), i);
         }
         talismans.emplace_back(talisman);
     }
@@ -4934,6 +4965,8 @@ void ProtocolGame::parseTaskBoardBountyData(const InputMessagePtr& msg)
         slot.price = 0;
         preferredSlots.emplace_back(slot);
     }
+    if (modern)
+        headerData.rerollLimit = msg->getU8();
 
     std::vector<std::map<std::string, uint32_t>> monsterData;
     monsterData.reserve(monsters.size());
@@ -4984,6 +5017,8 @@ void ProtocolGame::parseTaskBoardWeeklyData(const InputMessagePtr& msg)
         task.raceId = msg->getU16();
         task.total = msg->getU16();
         task.current = msg->getU16();
+        if (g_game.getClientVersion() >= 1540)
+            msg->getU8(); // bestiary completion
         task.state = (task.total > 0 && task.current >= task.total) ? 1 : 0;
         monsters.emplace_back(task);
     }
@@ -5055,7 +5090,14 @@ void ProtocolGame::parseTaskBoardShopData(const InputMessagePtr& msg)
         const auto offerType = static_cast<Otc::TaskBoardShopOfferType_t>(msg->getU8());
         item.offerType = static_cast<uint8_t>(offerType);
 
-        if (offerType == Otc::TASK_BOARD_SHOP_OFFER_BONUS_PROMOTION) {
+        if (g_game.getClientVersion() >= 1540 && item.offerType >= 5 && item.offerType <= 7) {
+            if (item.offerType == 5)
+                item.currentPurchases = msg->getU16();
+            item.title = item.offerType == 5 ? "Elite promotion" : item.offerType == 6 ? "Weekly talisman" : "Reroll limit";
+            item.description = "Cost in Elite Bounty Points";
+            item.price = msg->getU32();
+            item.bought = msg->getU8() == Otc::TASK_BOARD_SHOP_STATUS_BOUGHT;
+        } else if (offerType == Otc::TASK_BOARD_SHOP_OFFER_BONUS_PROMOTION) {
             const uint16_t purchasedDisplayValue = msg->getU16();
             item.nextCost = msg->getU32();
             const uint8_t status = msg->getU8();
@@ -6528,6 +6570,38 @@ namespace {
 
 void ProtocolGame::parseDailyReward(const InputMessagePtr& msg)
 {
+    if (g_game.getClientVersion() >= 1540) {
+        // Each day contains a free and a premium bundle. No redemption mode precedes the count.
+        using Reward = std::tuple<uint8_t, uint16_t, std::string, uint16_t>;
+        std::vector<std::vector<Reward>> bundles;
+        const int days = msg->getU8();
+        for (int i = 0; i < days * 2; ++i) {
+            auto& rewards = bundles.emplace_back();
+            const int count = msg->getU8();
+            for (int j = 0; j < count; ++j) {
+                const auto kind = msg->getU8();
+                uint16_t id = 0;
+                std::string name;
+                if (kind == 1) {
+                    id = msg->getU16();
+                    name = msg->getString();
+                } else if (kind == 3) {
+                    id = msg->getU16(); // minutes
+                } else if (kind != 2 && kind != 4) {
+                    throw Exception("Unknown 15.40 daily reward type");
+                }
+                const uint16_t amount = kind == 3 ? msg->getU16() : msg->getU8();
+                rewards.emplace_back(kind, id, name, amount);
+            }
+        }
+        std::vector<uint32_t> chances;
+        const int count = msg->getU8();
+        for (int i = 0; i < count; ++i)
+            chances.push_back(msg->getU32());
+        const auto streak = msg->getU16();
+        g_lua.callGlobalField("g_game", "onDailyReward1540", bundles, chances, streak);
+        return;
+    }
     DailyRewardData data;
     data.days = msg->getU8(); // Reward count (7 days)
 

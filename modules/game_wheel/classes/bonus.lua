@@ -489,6 +489,10 @@ function getDedicationTooltip(index)
 end
 
 function getConvictionBonusTooltip(index)
+    if Vessels1540.enabled() then
+        local description = Vessels1540.description(index)
+        if description then return description end
+    end
 	local bonus = WheelBonus[index - 1]
 	local vocation = WheelOfDestiny.vocationId
 	local points = WheelOfDestiny.pointInvested[index]
@@ -560,6 +564,10 @@ function getConvictionBonusTooltip(index)
 end
 
 function getConvictionBonus(index, fullMessage)
+    if Vessels1540.enabled() then
+        local description = Vessels1540.description(index)
+        if description then return description end
+    end
 	local bonus = WheelBonus[index - 1]
 	local vocation = WheelOfDestiny.vocationId
 	local points = WheelOfDestiny.pointInvested[index]
@@ -1312,8 +1320,16 @@ function getConvictionPerks()
 
 				convictions[t].points = convictions[t].points + attribute
 				convictions[t].stringPoint = string.format("+%.2f%%", convictions[t].points)
-			elseif bonus.conviction == "vessel" then
-				t = "vessel." .. bonus.domain
+			elseif Vessels1540.enabled() and (bonus.conviction == "mastery" or bonus.conviction == "vessel") then
+                local vessel = bonus.conviction == "vessel"
+                t = vessel and 13 or 14
+                local entry = convictions[t] or {perk = vessel and "Gem Vessels" or "Revelation Mastery", points = 0}
+                entry.points = entry.points + (vessel and 1 or 125)
+                entry.stringPoint = "+" .. entry.points
+                entry.tooltip = Vessels1540.description(index)
+                convictions[t] = entry
+            elseif bonus.conviction == "vessel" then
+                t = "vessel." .. bonus.domain
 				t = order[t]
 
 				if bonus.domain == 1 then
@@ -2866,7 +2882,7 @@ function getVesselBonus()
 	if DHcount > 0 then
 		table.insert(bonuses, 1, {
 			text = "Damage and Healing",
-			tooltip = "If the Vessel Resonance matches the gem quality in this domain, a\nbonus of +1 to all damage and healing is granted. This bonus is\nincreased by 1 for greater gems.\n\nRegardless of the match, gems will always grant mod bonuses\nbased on the Vessel Resonance.\n? Lesser gems match Dormant Vessels (VR I)\n? Regular gems match Awakened Vessels (VR II)\n? Greater gems match Radiant Vessels (VR III)",
+			tooltip = Vessels1540.enabled() and "+1 damage and healing per unlocked vessel." or "If the Vessel Resonance matches the gem quality in this domain, a\nbonus of +1 to all damage and healing is granted. This bonus is\nincreased by 1 for greater gems.\n\nRegardless of the match, gems will always grant mod bonuses\nbased on the Vessel Resonance.\n? Lesser gems match Dormant Vessels (VR I)\n? Regular gems match Awakened Vessels (VR II)\n? Greater gems match Radiant Vessels (VR III)",
 			bonusType = "damagehealing",
 			value = "+" .. DHcount
 		})

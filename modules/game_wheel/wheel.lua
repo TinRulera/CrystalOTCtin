@@ -50,7 +50,8 @@ function ensureWheelWindows()
 
 	wheelOfDestinyWindow:hide()
 
-	gemAtelierWindow = g_ui.loadUI("styles/gemMenu", mainPanel)
+	g_ui.importStyle("styles/gemCards.otui")
+	gemAtelierWindow = g_ui.loadUI(Vessels1540.enabled() and "styles/atelier1540" or "styles/gemMenu", mainPanel)
 
 	gemAtelierWindow:hide()
 
@@ -130,6 +131,7 @@ function init()
 		onGameStart = onGameStart,
 		onDestinyWheel = onDestinyWheelProxy,
 		onGemAtelierGemRevealed = onGemAtelierGemRevealed,
+		onGemAtelierMods = Vessels1540.offer,
 		onResourcesBalanceChange = onResourceBalance
 	})
 
@@ -141,11 +143,13 @@ function init()
 end
 
 function terminate()
+    Vessels1540.clear()
 	disconnect(g_game, {
 		onGameEnd = onGameEnd,
 		onGameStart = onGameStart,
 		onDestinyWheel = onDestinyWheelProxy,
 		onGemAtelierGemRevealed = onGemAtelierGemRevealed,
+		onGemAtelierMods = Vessels1540.offer,
 		onResourcesBalanceChange = onResourceBalance
 	})
 
@@ -244,6 +248,7 @@ function hide()
 end
 
 function onGameEnd()
+    Vessels1540.clear()
 	hide()
 	WheelOfDestiny.saveWheelPresets()
 

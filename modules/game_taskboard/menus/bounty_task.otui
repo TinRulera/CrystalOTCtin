@@ -462,26 +462,35 @@ BountyTaskPanel < Panel
       margin-left: 20
       image-source: /images/icons/show_gui_help_grey
       size: 12 12
-      !tooltip: tr('Select one of three Bounty tasks to complete and earn a reward.\n\nTasks are grouped by difficulty:\n\n  Beginner tasks include easy creatures.\n  Adept tasks include easy and medium creatures.\n  Expert tasks include medium and hard creatures.\n  Master tasks include hard and challenging creatures.\n\nYou can change the difficulty at any time, but it only takes effect\n when selecting your next task.\n\nUse the Preferred List to customise which tasks can appear when\n you roll.\n\nTasks can be re-rolled using Reroll Tokens. One token can be\n claimed for free each day. You can store up to 10 Reroll Tokens at\n a time.\n\nThere is a chance for Silver and Gold tasks to appear, which grant\n greater rewards.')
+      !tooltip: tr('Select one of three Bounty tasks to complete and earn a reward.\n\nTasks are grouped by difficulty:\n\n  Beginner tasks include easy creatures.\n  Adept tasks include easy and medium creatures.\n  Expert tasks include medium and hard creatures.\n  Master tasks include hard and challenging creatures.\n\nYou can change the difficulty at any time, but it only takes effect\n when selecting your next task.\n\nUse the Preferred List to customise which tasks can appear when\n you roll.\n\nTasks can be re-rolled using Reroll Tokens. One token can be\n claimed for free each day. Your token limit is shown on the balance.\n\nThere is a chance for Silver, Gold and Platinum tasks to appear, which grant\n greater rewards.')
  
+    CheckBox
+      id: eliteMode
+      anchors.top: parent.top
+      anchors.left: prev.right
+      margin-top: 11
+      margin-left: 12
+      size: 54 14
+      visible: false
+      !text: tr('Elite')
+      !tooltip: tr('Elite tasks award additional experience, dust and Elite Bounty Points.')
+
     VerticalSeparator
       anchors.top: parent.top
       anchors.bottom: parent.bottom
       anchors.left: prev.right
-      margin-top: 7
-      margin-left: 26
-      margin-bottom: 11
+      margin: 7 0 11 6
 
     Label
       anchors.top: parent.top
       anchors.left: prev.right
       margin-top: 11
-      margin-left: 26
-      text: Task Difficulty:
+      margin-left: 10
+      !text: tr('Difficulty')
       font: verdana-11px-monochrome
       color: $var-text-cip-color
       text-auto-resize: true
-    
+
     QtComboBox
       id: showFilterDifficulty
       !text: tr('Beginner')

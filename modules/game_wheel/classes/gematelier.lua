@@ -6,6 +6,7 @@ GemAtelier.__index = GemAtelier
 local lockedOnly = false
 local sortQuality = 1
 local sortAffinity = 1
+local function pageSize() return Vessels1540.enabled() and 12 or 15 end
 local currentPage = 1
 local destroyGemWindow, lastSelectedGem, lastSelectedVessel
 local currentGemList = {}
@@ -75,7 +76,9 @@ function GemAtelier.redirectToGem(gemData)
 		return true
 	end
 
-	if gemData then
+	if Vessels1540.enabled() then
+        sortAffinity, sortQuality = 1, 1
+    elseif gemData then
 		local affinityWidget = gemAtelierWindow:recursiveGetChildById("affinitiesBox")
 		local qualityWidget = gemAtelierWindow:recursiveGetChildById("qualitiesBox")
 
@@ -109,8 +112,8 @@ function GemAtelier.redirectToGem(gemData)
 			-- block empty
 		else
 			if gemData.gemID == data.gemID then
-				currentPage = math.ceil(index / 15)
-				foundIndex = math.max(1, index - 15)
+				currentPage = math.ceil(index / pageSize())
+				foundIndex = math.max(1, index - pageSize())
 			end
 
 			index = index + 1
@@ -120,11 +123,11 @@ function GemAtelier.redirectToGem(gemData)
 	end
 
 	local gemCount = 0
-	local beginList = (currentPage - 1) * 15 + 1
+	local beginList = (currentPage - 1) * pageSize() + 1
 	local focusedGem
 
 	for i, data in pairs(totalGemList) do
-		if gemCount == 15 then
+		if gemCount == pageSize() then
 			break
 		end
 
@@ -226,7 +229,7 @@ function GemAtelier.showGems(selectFirst, lastIndex)
 		end
 
 		if revealedPosition then
-			currentPage = math.ceil(revealedPosition / 15)
+			currentPage = math.ceil(revealedPosition / pageSize())
 		else
 			revealedGemId = nil
 		end
@@ -239,10 +242,10 @@ function GemAtelier.showGems(selectFirst, lastIndex)
 	end
 
 	local gemCount = 0
-	local beginList = (currentPage - 1) * 15 + 1
+	local beginList = (currentPage - 1) * pageSize() + 1
 
 	for i, data in pairs(totalGemList) do
-		if gemCount == 15 then
+		if gemCount == pageSize() then
 			break
 		end
 
@@ -396,6 +399,7 @@ function GemAtelier.setupGemWidget(widget, data)
 
 	if GemAtelier.isGemEquipped(data.gemID) then
 		widget.gemDomainImage:setVisible(true)
+		widget.gemDomainImage:setVisible(not Vessels1540.enabled())
 		widget.gemDomainImage:setImageClip(data.gemDomain * 26 .. " 0 26 26")
 	end
 
@@ -520,7 +524,7 @@ function GemAtelier.configurePages()
 
 	local panel = gemAtelierWindow:recursiveGetChildById("filterPanel")
 	local totalCount = #totalGemList
-	local maxPage = math.max(1, math.ceil(totalCount / 15))
+	local maxPage = math.max(1, math.ceil(totalCount / pageSize()))
 
 	panel.pagesPanel.pagesLabel:setText(tr("Page %s / %s (%s Gems)", currentPage, maxPage, totalCount))
 
@@ -551,7 +555,7 @@ function GemAtelier.managePage(button, foward)
 	end
 
 	local totalCount = #WheelOfDestiny.atelierGems
-	local maxPage = math.max(1, math.ceil(totalCount / 15))
+	local maxPage = math.max(1, math.ceil(totalCount / pageSize()))
 
 	if foward then
 		currentPage = math.min(currentPage + 1, math.ceil(maxPage))
@@ -677,6 +681,10 @@ function GemAtelier.onSelectGem(selected, clicked)
 	end
 
 	panel.clickedContent:setVisible(true)
+    if Vessels1540.enabled() then
+        Vessels1540.select(panel.clickedContent, gemData)
+        return
+    end
 
 	function panel.clickedContent.placeVessel.onClick()
 		GemAtelier.manageVessel(false)
@@ -688,7 +696,6 @@ function GemAtelier.onSelectGem(selected, clicked)
 
 	panel.clickedContent.switch.onClick = GemAtelier.onSwitchDomain
 	panel.clickedContent.destroy.onClick = GemAtelier.onDestroyGem
-
 	local typeOffset = gemData.gemType * 64
 	local domainOffset = gemData.gemDomain * 192
 	local vocationOffset = (WheelOfDestiny.vocationId - 1) * 64
@@ -854,7 +861,7 @@ function GemAtelier.setupModAvailable(widget, gemType, vesselCount, gemData)
 	modItem:setVisible(true)
 	modLabel:setVisible(true)
 
-	if GemAtelier.isVesselAvailable(gemDomain, vesselCount) then
+	if Vessels1540.enabled() or GemAtelier.isVesselAvailable(gemDomain, vesselCount) then
 		fragmentType:setShader("")
 		modItem:setShader("")
 		modLabel:setColor("#c0c0c0")
@@ -937,29 +944,36 @@ function GemAtelier.manageVessel(remove)
 		return true
 	end
 
-	local equipedList = {
-		-1,
-		-1,
-		-1,
-		-1
-	}
+    local equipedList
+    if Vessels1540.enabled() then
+        if WheelOfDestiny.changeState ~= 1 then return end
+        equipedList = Vessels1540.change(gemData, remove)
+        if not equipedList then return end
+    else
+		equipedList = {
+			-1,
+			-1,
+			-1,
+			-1
+		}
 
-	for _, id in pairs(WheelOfDestiny.equipedGems or {}) do
-		if type(id) == "number" and id >= 0 then
-			local domain = GemAtelier.getGemDomainById(id)
+		for _, id in pairs(WheelOfDestiny.equipedGems or {}) do
+			if type(id) == "number" and id >= 0 then
+				local domain = GemAtelier.getGemDomainById(id)
 
-			if domain ~= -1 and domain ~= gemData.gemDomain then
-				equipedList[domain + 1] = id
+				if domain ~= -1 and domain ~= gemData.gemDomain then
+					equipedList[domain + 1] = id
+				end
 			end
 		end
-	end
 
-	if not remove then
-		equipedList[gemData.gemDomain + 1] = gemData.gemID
-	else
-		equipedList[gemData.gemDomain + 1] = -1
-	end
+		if not remove then
+			equipedList[gemData.gemDomain + 1] = gemData.gemID
+		else
+			equipedList[gemData.gemDomain + 1] = -1
+		end
 
+    end
 	WheelOfDestiny.equipedGems = equipedList
 
 	if WheelOfDestiny.currentPreset then
@@ -1033,6 +1047,7 @@ function GemAtelier.getGemDataById(id)
 end
 
 function GemAtelier.getEquipedGem(domain)
+    if Vessels1540.enabled() then return nil end
 	for _, data in pairs(WheelOfDestiny.atelierGems) do
 		if data.gemDomain == domain and GemAtelier.isGemEquipped(data.gemID) then
 			return data
@@ -1251,6 +1266,11 @@ function GemAtelier:onSearchChange()
 end
 
 function GemAtelier.setupVesselPanel()
+    if Vessels1540.enabled() and gemAtelierWindow then
+        sortAffinity = 1
+        Vessels1540.render(gemAtelierWindow.slots1540)
+        return
+    end
 	if not gemAtelierWindow then
 		return true
 	end
@@ -1436,6 +1456,7 @@ function GemAtelier:onHoverGem(hovered)
 end
 
 function GemAtelier:getDamageAndHealing()
+    if Vessels1540.enabled() then return Vessels1540.unlocked() end
 	local damage = 0
 
 	for i = 0, 3 do

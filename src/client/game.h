@@ -399,6 +399,7 @@ public:
     void preyRequest();
 
     // Task Board / SoulSeals / Offline Training related
+    void setBountyDifficulty(uint8_t difficulty, bool elite);
     void bountyTaskAction(uint8_t actionType, uint16_t value = 0);
     void weeklyTaskAction(uint8_t actionType, uint16_t value = 0);
     void taskHuntingShopRequest();

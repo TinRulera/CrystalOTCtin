@@ -1883,6 +1883,12 @@ namespace
     }
 }
 
+void Game::setBountyDifficulty(uint8_t difficulty, bool elite)
+{
+    if (canPerformGameAction() && difficulty < 4 && getClientVersion() >= 1540)
+        m_protocolGame->sendTaskBoardAction(Otc::TASK_BOARD_OPTION_BOUNTY_CHANGE_DIFFICULTY, difficulty, elite);
+}
+
 void Game::bountyTaskAction(const uint8_t actionType, const uint16_t value)
 {
     if (!canPerformGameAction())

@@ -27,6 +27,7 @@
 #include "container.h"
 #include "creature.h"
 #include "effect.h"
+#include <zlib.h>
 #include "game.h"
 #include "gameconfig.h"
 #include "item.h"
@@ -73,6 +74,31 @@
 
 #include <framework/luaengine/luainterface.h>
 #include <framework/platform/platform.h>
+
+// Wheel planner v1 uses a bounded raw DEFLATE payload (36 slices + 8 mod triples).
+static std::string wheelPresetCodec(std::string input, bool encode)
+{
+    if ((encode && input.size() != 60) || input.empty() || input.size() > 256)
+        return {};
+    z_stream stream{};
+    const int init = encode ? deflateInit2(&stream, Z_DEFAULT_COMPRESSION, Z_DEFLATED, -15, 8, Z_DEFAULT_STRATEGY)
+                            : inflateInit2(&stream, -15);
+    if (init != Z_OK)
+        return {};
+    std::string output(encode ? 128 : 61, char{});
+    stream.next_in = reinterpret_cast<Bytef*>(input.data());
+    stream.avail_in = static_cast<uInt>(input.size());
+    stream.next_out = reinterpret_cast<Bytef*>(output.data());
+    stream.avail_out = static_cast<uInt>(output.size());
+    const int result = encode ? deflate(&stream, Z_FINISH) : inflate(&stream, Z_FINISH);
+    const bool valid = result == Z_STREAM_END && !stream.avail_in && (encode || stream.total_out == 60);
+    output.resize(stream.total_out);
+    if (encode)
+        deflateEnd(&stream);
+    else
+        inflateEnd(&stream);
+    return valid ? output : std::string{};
+}
 
 void Client::registerLuaFunctions()
 {
@@ -402,6 +428,7 @@ void Client::registerLuaFunctions()
     g_lua.bindSingletonFunction("g_game", "acceptMarketOffer", &Game::acceptMarketOffer, &g_game);
     g_lua.bindSingletonFunction("g_game", "preyAction", &Game::preyAction, &g_game);
     g_lua.bindSingletonFunction("g_game", "preyRequest", &Game::preyRequest, &g_game);
+    g_lua.bindSingletonFunction("g_game", "setBountyDifficulty", &Game::setBountyDifficulty, &g_game);
     g_lua.bindSingletonFunction("g_game", "bountyTaskAction", &Game::bountyTaskAction, &g_game);
     g_lua.bindSingletonFunction("g_game", "weeklyTaskAction", &Game::weeklyTaskAction, &g_game);
     g_lua.bindSingletonFunction("g_game", "taskHuntingShopRequest", &Game::taskHuntingShopRequest, &g_game);
@@ -507,6 +534,7 @@ void Client::registerLuaFunctions()
 
     g_lua.bindSingletonFunction("g_platform", "getMacAddresses", &Platform::getMacAddresses, &g_platform);
 
+    g_lua.bindGlobalFunction("wheelPresetCodec", &wheelPresetCodec);
     g_lua.bindGlobalFunction("getOutfitColor", Outfit::getColor);
     g_lua.bindGlobalFunction("getAngleFromPos", Position::getAngleFromPositions);
     g_lua.bindGlobalFunction("getDirectionFromPos", Position::getDirectionFromPositions);

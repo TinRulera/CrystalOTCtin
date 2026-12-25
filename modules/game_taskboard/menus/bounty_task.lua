@@ -243,6 +243,13 @@ function BountyTask:fillSlotPanel(panel, data, selected)
 	local bpL = panel:getChildById("bountyPointsLabel")
 
 	nameLabel:setText(capitalizeWords(creatureName))
+    if g_game.getClientVersion() >= 1540 then
+        local grade = (data.platinum and "Platinum " or "") .. (data.elite and "Elite " or "")
+        local detail = grade .. creatureName .. tr("\nDust: %d  Elite Bounty Points: %d", data.dust or 0, data.elitePoints or 0)
+        nameLabel:setTooltip(detail)
+        nameLabel:setColor(data.platinum and "#9deaff" or "#c0c0c0")
+        bpL:setTooltip(detail)
+    end
 	cur:setText(TaskBoard:formatNumberWithCommas(data.monstersKilled or 0))
 	tgt:setText(TaskBoard:formatNumberWithCommas(data.totalKills or 0))
 	expL:setText(TaskBoard:formatNumberWithCommas(data.experiencePoints or 0))
@@ -319,7 +326,11 @@ function BountyTask:selectDifficulty(difficulty)
 		end
 	end
 
-	g_game.sendSelectTaskDifficulty(d or 0)
+	if g_game.getClientVersion() >= 1540 then
+        if d then g_game.setBountyDifficulty(d, BountyTask.elite or false) end
+        return
+    end
+    g_game.sendSelectTaskDifficulty(d or 0)
 end
 
 local bountyCreatureCache, selectedBountyRow, selectedBountyRace, listBuildEvent
@@ -1049,7 +1060,20 @@ function onBountyTasksDaily(slots, rerollTokens, claimUnlocked, difficultyBounty
 	local rerollTokensValue = rerollTokensLabel and rerollTokensLabel:getChildById("value")
 	local claimButton = rerollBox:getChildById("claimButton")
 
-	filterDifficulty:setCurrentOption(bountyDifficultyOptionText(difficultyBountyTask), true)
+	local selected = bountyDifficultyOptionText(difficultyBountyTask)
+    rerollBox:getChildById("eliteMode"):hide()
+    if g_game.getClientVersion() >= 1540 then
+        local elite = rerollBox:getChildById("eliteMode")
+        elite:show()
+        elite:setChecked(BountyTask.elite or false, true)
+        elite.onCheckChange = function(_, checked)
+            if checked == BountyTask.elite then return end
+            BountyTask.elite = checked
+            g_game.setBountyDifficulty(difficultyBountyTask or 0, checked)
+        end
+        rerollTokensLabel:setTooltip(tr("Reroll limit: %d", BountyTask.limit or 0))
+    end
+    filterDifficulty:setCurrentOption(selected, true)
 	rerollTokensValue:setText(rerollTokens and tostring(rerollTokens) or "0")
 
 	if not rerollTokens or tonumber(rerollTokens) == 0 then
@@ -1143,6 +1167,8 @@ local pendingBountyData = nil
 local BOUNTY_ENGINE_STARS = { [0] = 0, [1] = 1, [2] = 2 }
 
 function onEngineBountyTaskData(header, monsters, talismans)
+    BountyTask.elite = header and header.eliteEnabled == 1
+    BountyTask.limit = header and header.rerollLimit
 	local slots = {}
 
 	for _, m in ipairs(monsters or {}) do
@@ -1154,7 +1180,8 @@ function onEngineBountyTaskData(header, monsters, talismans)
 			experiencePoints = m.rewardXp,
 			bountyPoints = m.rewardPoints,
 			rerollPoints = m.rewardReroll,
-			stars = BOUNTY_ENGINE_STARS[m.rarity] or 0,
+			stars = BOUNTY_ENGINE_STARS[math.min(2, m.rarity or 0)] or 0,
+            platinum = m.rarity == 3, elite = m.elite == 1, dust = m.dust, elitePoints = m.elitePoints,
 			isActive = m.isActive == 1,
 			isCompleted = m.isCompleted == 1
 		}

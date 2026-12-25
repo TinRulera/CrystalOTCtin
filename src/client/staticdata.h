@@ -108,6 +108,7 @@ struct PreyMonster
 struct TaskBoardBountyHeaderData
 {
     uint8_t rerollPoints{ 0 };
+    uint8_t rerollLimit{ 0 }, eliteEnabled{ 0 };
     uint8_t claimDaily{ 0 };
     uint8_t difficulty{ 1 };
 };
@@ -119,7 +120,9 @@ struct TaskBoardBountyMonsterData
     uint16_t currentKills{ 0 };
     uint16_t totalKills{ 0 };
     uint32_t rewardXp{ 0 };
-    uint8_t rewardPoints{ 0 };
+    uint16_t rewardPoints{ 0 };
+    uint16_t dust{ 0 }, elitePoints{ 0 };
+    uint8_t elite{ 0 }, escalated{ 0 }, bestiaryCompleted{ 0 };
     uint8_t rewardReroll{ 0 };
     uint8_t rarity{ 0 };
     uint8_t isActive{ 0 };

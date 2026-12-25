@@ -77,6 +77,7 @@ function WheelOfDestiny.setPreviewMode(enabled)
 end
 
 local function normalizeEquipedGems(equipedGems)
+    if Vessels1540.enabled() then return Vessels1540.slots(equipedGems) end
 	if type(equipedGems) ~= "table" then
 		return {
 			-1,
@@ -647,6 +648,7 @@ function WheelOfDestiny.insertPoint(index, points)
 end
 
 function WheelOfDestiny.checkFilledVessels(originalIndex)
+    if Vessels1540.enabled() then return end
 	local bonus = WheelBonus[originalIndex - 1]
 	local order = WheelDomainOrder[bonus.domain - 1]
 
@@ -934,6 +936,7 @@ function WheelOfDestiny.openPreviewWheel(playerId, vocationId)
 end
 
 function WheelOfDestiny.onDestinyWheel(playerId, canView, changeState, vocationId, points, scrollPoints, pointInvested, usedPromotionScrolls, equipedGems, atelierGems, basicUpgraded, supremeUpgraded, earnedFromAchievements)
+    Vessels1540.configure()
 	local isPreviewRequest = canView == 0 or not table.isIn({
 		1,
 		2,
@@ -1680,6 +1683,7 @@ function WheelOfDestiny.configureConvictionPerk()
 end
 
 function WheelOfDestiny.configureVessels()
+    if Vessels1540.enabled() then WheelOfDestiny.equipedGemBonuses = Vessels1540.bonuses() end
 	local container = wheelOfDestinyWindow.vessels.tabContent
 	local scrollBar = wheelOfDestinyWindow.vessels.tabContentScroll
 
@@ -2423,6 +2427,7 @@ local function getGemStruct(preset)
 end
 
 local function getLocalGemStruct()
+    if Vessels1540.enabled() then return Vessels1540.slots(WheelOfDestiny.equipedGems) end
 	local struct = {
 		-1,
 		-1,
@@ -2471,28 +2476,37 @@ function onWheelOfDestinyApply(close, ignoreprotocol)
 		return
 	end
 
-	local struct = getGemStruct()
+    if not ignoreprotocol then
+        if Vessels1540.enabled() then
+            local slots = getLocalGemStruct()
+            for i = Vessels1540.unlocked() + 1, 8 do slots[i] = -1 end
+            WheelOfDestiny.equipedGems = slots
+            if WheelOfDestiny.currentPreset then
+                WheelOfDestiny.currentPreset.equipedGems = table.copy(slots)
+            end
+            g_game.applyWheelOfDestiny(WheelOfDestiny.pointInvested, slots)
+        else
+            local struct = getGemStruct()
+			local function gemIndex(id)
+				if id == nil or id < 0 then
+					return 65535
+				end
 
-	if not ignoreprotocol then
-		local function gemIndex(id)
-			if id == nil or id < 0 then
-				return 65535
+				return id
 			end
 
-			return id
-		end
+			local g = gemIndex(struct[GemDomains.GREEN].gemID)
+			local r = gemIndex(struct[GemDomains.RED].gemID)
+			local a = gemIndex(struct[GemDomains.ACQUA].gemID)
+			local p = gemIndex(struct[GemDomains.PURPLE].gemID)
 
-		local g = gemIndex(struct[GemDomains.GREEN].gemID)
-		local r = gemIndex(struct[GemDomains.RED].gemID)
-		local a = gemIndex(struct[GemDomains.ACQUA].gemID)
-		local p = gemIndex(struct[GemDomains.PURPLE].gemID)
+			if WheelOfDestiny.currentPreset then
+				WheelOfDestiny.currentPreset.equipedGems = normalizeEquipedGems(struct)
+			end
 
-		if WheelOfDestiny.currentPreset then
-			WheelOfDestiny.currentPreset.equipedGems = normalizeEquipedGems(struct)
-		end
-
-		g_logger.debug(string.format("[WheelApply] Sending gems -> GREEN:%d  RED:%d  ACQUA:%d  PURPLE:%d", g, r, a, p))
-		g_game.sendApplyWheelPoints(WheelOfDestiny.pointInvested, g, r, a, p)
+			g_logger.debug(string.format("[WheelApply] Sending gems -> GREEN:%d  RED:%d  ACQUA:%d  PURPLE:%d", g, r, a, p))
+			g_game.sendApplyWheelPoints(WheelOfDestiny.pointInvested, g, r, a, p)
+        end
 		WheelOfDestiny.serverPointInvested = table.copy(WheelOfDestiny.pointInvested)
 		WheelOfDestiny.serverEquipedGems = table.copy(WheelOfDestiny.equipedGems)
 	end
@@ -2513,6 +2527,7 @@ end
 
 function WheelOfDestiny.configurePassives()
 	WheelOfDestiny.extraPassivePoints = table.reserve(4, 0)
+    if Vessels1540.enabled() then WheelOfDestiny.extraPassivePoints = Vessels1540.progress() end
 
 	for i = 0, 3 do
 		local data = GemAtelier.getEquipedGem(i)
@@ -2792,6 +2807,7 @@ function WheelOfDestiny.onImportConfig(base64Data)
 	end
 
 	local decodedData = base64.decode(base64Data)
+	if Vessels1540.enabled() then return Vessels1540.decode(decodedData) end
 	local points = string.unpack_custom("I2", decodedData)
 	local pointInvested = {}
 	local equipedGems = {}
@@ -2967,6 +2983,10 @@ function WheelOfDestiny.onExportPreset()
 end
 
 function WheelOfDestiny.onExportConfig()
+    if Vessels1540.enabled() then
+        g_window.setClipboardText(Vessels1540.encode(WheelOfDestiny))
+        return
+    end
 	local totalPoints = WheelOfDestiny.points + (WheelOfDestiny.extraGemPoints + WheelOfDestiny.scrollPoints)
 	local pointInvested = WheelOfDestiny.pointInvested or {}
 	local equipedGems = WheelOfDestiny.equipedGems or {}
@@ -3012,7 +3032,7 @@ function WheelOfDestiny.onExportConfig()
 	end
 
 	local base64Data = base64.encode(data)
-	local formatedString = string.format("%s%s", getVocationSt(WheelOfDestiny.vocationId), base64Data)
+	local formatedString = string.format("%s%s", Vessels1540.prefix(WheelOfDestiny.vocationId), base64Data)
 
 	g_window.setClipboardText(formatedString)
 end
@@ -3022,6 +3042,7 @@ function WheelOfDestiny.getExportCode(preset)
 		return ""
 	end
 
+	if Vessels1540.enabled() then return Vessels1540.encode(preset) end
 	local points = preset.availablePoints
 	local pointInvested = preset.pointInvested or {}
 	local equipedGems = preset.equipedGems or {}
@@ -3123,7 +3144,7 @@ function WheelOfDestiny.getExportCode(preset)
 
 	local currentVocation = translateWheelVocation(player:getVocation())
 
-	return string.format("%s%s", getVocationSt(currentVocation), base64Data)
+	return string.format("%s%s", Vessels1540.prefix(currentVocation), base64Data)
 end
 
 function WheelOfDestiny.onCancelConfig()
@@ -3139,7 +3160,7 @@ function WheelOfDestiny.validadeImportCode(code)
 	local vocationString = code:sub(1, 2)
 	local base64Data = code:sub(3)
 
-	if vocationString ~= getVocationSt(WheelOfDestiny.vocationId) then
+	if vocationString ~= Vessels1540.prefix(WheelOfDestiny.vocationId) then
 		return "Export code does not match the character's vocation."
 	end
 
@@ -3234,7 +3255,7 @@ function WheelOfDestiny.onConfirmCreatePreset()
 		local presetCode = newPresetWindow.contentPanel.presetCode:getText()
 		local vocationString = presetCode:sub(1, 2)
 
-		if vocationString ~= getVocationSt(WheelOfDestiny.vocationId) then
+		if vocationString ~= Vessels1540.prefix(WheelOfDestiny.vocationId) then
 			return
 		end
 
@@ -3814,7 +3835,7 @@ function WheelOfDestiny.loadWheelPresets()
 			}
 		}
 	}
-	local file = "/characterdata/" .. player:getId() .. "/wheelOfDestiny.json"
+	local file = "/characterdata/" .. player:getId() .. (Vessels1540.enabled() and "/wheelOfDestiny1540.json" or "/wheelOfDestiny.json")
 
 	if g_resources.fileExists(file) then
 		local status, result = pcall(function()
@@ -3858,7 +3879,7 @@ function WheelOfDestiny.generateInternalPreset()
 		local base64Data = codeString:sub(3)
 		local data = WheelOfDestiny.onImportConfig(base64Data)
 
-		if table.empty(data) or vocationString ~= getVocationSt(playerVocation) then
+		if table.empty(data) or vocationString ~= Vessels1540.prefix(playerVocation) then
 			table.remove(WheelOfDestiny.externalPreset.presets, k)
 		else
 			g_logger.debug(string.format("[WheelPresets] Adding preset '%s' with %d points", v.name, data.maxPoints))
@@ -3904,7 +3925,7 @@ function WheelOfDestiny.saveWheelPresets()
 	end
 
 	local directory = "/characterdata/" .. player:getId()
-	local file = directory .. "/wheelOfDestiny.json"
+	local file = directory .. (Vessels1540.enabled() and "/wheelOfDestiny1540.json" or "/wheelOfDestiny.json")
 
 	if not g_resources.directoryExists(directory) then
 		local success = g_resources.makeDir(directory)
@@ -3928,6 +3949,15 @@ function WheelOfDestiny.saveWheelPresets()
 end
 
 function WheelOfDestiny.configureEquippedGems()
+    if Vessels1540.enabled() then
+        for i = 0, 3 do
+            for _, prefix in ipairs({"socketBackground", "gemSocket", "selectVessel"}) do
+                local widget = wheelPanel:recursiveGetChildById(prefix .. i)
+                if widget then widget:hide() end
+            end
+        end
+        return
+    end
 	for i = 0, 3 do
 		local data = GemAtelier.getEquipedGem(i)
 		local background = wheelPanel:recursiveGetChildById("socketBackground" .. i)

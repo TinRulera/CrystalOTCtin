@@ -1,0 +1,178 @@
+DailyCard1540 < UIWidget
+  size: 66 91
+  anchors.top: parent.top
+  anchors.left: parent.left
+  margin-top: 21
+  UIWidget
+    id: tile
+    anchors.top: parent.top
+    anchors.left: parent.left
+    size: 66 66
+    image-source: /images/ui/1pixel-down-frame
+    image-border: 1
+    UIItem
+      id: item
+      anchors.horizontalCenter: parent.horizontalCenter
+      anchors.top: parent.top
+      margin-top: 6
+      size: 32 32
+      virtual: true
+      phantom: true
+    Label
+      id: kind
+      anchors.horizontalCenter: parent.horizontalCenter
+      anchors.top: parent.top
+      margin-top: 14
+      text-auto-resize: true
+      color: #edcc83
+      phantom: true
+    Label
+      id: amount
+      anchors.horizontalCenter: parent.horizontalCenter
+      anchors.bottom: parent.bottom
+      margin-bottom: 6
+      text-auto-resize: true
+      phantom: true
+  Button
+    id: claim
+    size: 66 20
+    anchors.top: tile.bottom
+    anchors.left: parent.left
+    margin-top: 4
+
+MainWindowHigh
+  id: rewards1540
+  !text: tr('Reward Wall')
+  size: 832 329
+  @onEscape: modules.game_rewardwall.Rewards1540.close()
+
+  MiniPanel
+    id: daily
+    !text: tr('Daily Rewards')
+    size: 518 247
+    anchors.left: parent.left
+    anchors.top: parent.top
+    text-offset: 0 2
+
+    UIWidget
+      id: loop
+      size: 435 13
+      anchors.horizontalCenter: parent.horizontalCenter
+      anchors.top: parent.top
+      margin-top: 117
+      image-source: /game_rewardwall/images/icon-rewardarrow-loop-inactive
+
+    Button
+      id: premium
+      anchors.top: parent.top
+      anchors.left: parent.left
+      margin-top: 140
+      margin-left: 12
+      size: 128 30
+      !text: tr('Premium')
+      @onClick: modules.game_store.show()
+
+    Label
+      id: premiumInfo
+      anchors.top: premium.bottom
+      anchors.left: premium.left
+      margin-top: 6
+      size: 128 65
+      text-wrap: true
+      text-align: topLeft
+
+    VerticalSeparator
+      anchors.left: premium.right
+      anchors.top: premium.top
+      margin-left: 10
+      height: 94
+
+    Label
+      id: details
+      anchors.top: premium.top
+      anchors.left: prev.right
+      margin-left: 12
+      size: 330 96
+      text-wrap: true
+      text-align: topLeft
+
+  MiniPanel
+    id: bonus
+    !text: tr('Reward Streak Bonus')
+    size: 248 247
+    anchors.right: parent.right
+    anchors.top: parent.top
+    text-offset: 0 2
+    Label
+      id: streak
+      anchors.left: parent.left
+      anchors.top: parent.top
+      margin-left: 26
+      margin-top: 42
+      size: 66 44
+      image-source: /game_rewardwall/images/icon-rewardstreak-bronze
+      text-align: center
+    Label
+      id: status
+      anchors.top: parent.top
+      anchors.left: streak.right
+      margin-top: 36
+      margin-left: 12
+      size: 132 66
+      text-wrap: true
+    HorizontalSeparator
+      anchors.top: parent.top
+      margin-top: 113
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-left: 10
+      margin-right: 10
+    Label
+      id: chance
+      anchors.top: prev.bottom
+      anchors.horizontalCenter: parent.horizontalCenter
+      margin-top: 14
+      size: 218 96
+      text-wrap: true
+      text-align: topLeft
+
+  MiniPanel
+    id: historyPanel
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 247
+    visible: false
+    !text: tr('History')
+    TextListWithScroll
+      id: historyList
+      anchors.fill: parent
+      margin: 18 5 5 5
+
+  HorizontalSeparator
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    margin-bottom: 27
+
+  Label
+    id: balances
+    anchors.left: parent.left
+    anchors.bottom: parent.bottom
+    size: 460 20
+
+  Button
+    id: close
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    size: 55 20
+    !text: tr('Close')
+    @onClick: modules.game_rewardwall.Rewards1540.close()
+  Button
+    id: history
+    anchors.right: prev.left
+    anchors.bottom: parent.bottom
+    margin-right: 6
+    size: 66 20
+    !text: tr('History')
+    @onClick: modules.game_rewardwall.Rewards1540.history()
