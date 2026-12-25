@@ -165,7 +165,7 @@ public:
     void sendBossDifficultySelectionAction(uint8_t action, uint16_t difficulty = 0);
     void sendCyclopediaMapDonate(uint16_t areaId, uint32_t amount);
     void sendOpenWheelOfDestiny(uint32_t playerId);
-    void sendApplyWheelOfDestiny(const std::vector<uint16_t>& wheelPointsVec, const std::vector<uint16_t>& activeGemsVec);
+    void sendApplyWheelOfDestiny(const std::vector<uint16_t>& wheelPointsVec, const std::vector<int32_t>& activeGemsVec);
     void sendStartOfflineTraining(const uint8_t skillType);
     void sendSelectSpellAim(const std::vector<uint16_t>& spellIds, bool enabled);
     void sendTutorialChangeVocation(uint8_t vocationClientId);
@@ -192,7 +192,7 @@ public:
     // Wheel of Destiny
     void sendOpenWheel(uint32_t playerId);
     void sendApplyWheelPoints(const std::vector<uint16_t>& slotPoints,uint16_t greenGem,uint16_t redGem,uint16_t acquaGem,uint16_t purpleGem);
-    void sendWheelGemAction(const uint8_t actionType, const uint8_t param, const uint8_t pos);
+    void sendWheelGemAction(const uint8_t actionType, const uint16_t param, const uint8_t pos);
 
     // otclient only
     void sendChangeMapAwareRange(uint8_t xrange, uint8_t yrange);

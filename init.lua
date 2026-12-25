@@ -55,7 +55,7 @@ if ENABLE_SERVERS then
         Servers_init = {
             ["http://127.0.0.1/summer/login.php"] = {
                 port = 80,
-                protocol = 1530,
+                protocol = 1540,
                 httpLogin = true,
                 useAuthenticator = false
             }
@@ -64,7 +64,7 @@ if ENABLE_SERVERS then
         Servers_init = {
             ["http://127.0.0.1/summer/login.php"] = {
                 port = 80,
-                protocol = 1530,
+                protocol = 1540,
                 httpLogin = true,
                 useAuthenticator = false
             }
@@ -76,11 +76,8 @@ g_app.setName("CrystalOTC");
 g_app.setCompactName("crystalotc");
 g_app.setOrganizationName("Crystal");
 
--- Our exe gates client versions on g_gameConfig.getLastSupportedVersion() (default 1). The
--- ported modules configure supported versions through a mechanism our exe doesn't expose,
--- so setClientVersion(1530) at login threw "Client version 1530 not supported". Raise the
--- ceiling here so the 1530 protocol (our server + data/things/1530) is accepted.
-g_gameConfig.setLastSupportedVersion(1530)
+-- The client and protocol versions are configured before loading /things/<version>/.
+g_gameConfig.setLastSupportedVersion(1540)
 
 g_app.hasUpdater = function()
     return (Services.updater and Services.updater ~= "" and g_modules.getModule("updater"))

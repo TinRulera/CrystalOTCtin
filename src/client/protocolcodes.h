@@ -44,6 +44,10 @@ namespace Proto
 
     enum GameServerOpcodes : uint8_t
     {
+        GameServerUnlockedSpells = 46,
+        GameServerStop = 188,
+        GameServerExivaSuppressed = 201,
+        GameServerCloseRewardWall = 227,
         GameServerLoginOrPendingState = 10,
         GameServerGMActions = 11,
         GameServerEnterGame = 15,

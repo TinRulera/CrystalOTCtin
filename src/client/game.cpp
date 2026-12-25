@@ -2187,7 +2187,7 @@ void Game::openWheelOfDestiny(uint32_t playerId)
     m_protocolGame->sendOpenWheelOfDestiny(playerId);
 }
 
-void Game::applyWheelOfDestiny(const std::vector<uint16_t>& wheelPointsVec, const std::vector<uint16_t>& activeGemsVec)
+void Game::applyWheelOfDestiny(const std::vector<uint16_t>& wheelPointsVec, const std::vector<int32_t>& activeGemsVec)
 {
     if (!canPerformGameAction())
         return;
@@ -2452,7 +2452,7 @@ void Game::openWheel(uint32_t playerId)
     m_protocolGame->sendOpenWheel(playerId);
 }
 
-void Game::gemAction(const uint8_t actionType, const uint8_t param, const uint8_t pos)
+void Game::gemAction(const uint8_t actionType, const uint16_t param, const uint8_t pos)
 {
     if (!canPerformGameAction())
         return;

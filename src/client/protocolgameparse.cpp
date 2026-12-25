@@ -72,6 +72,24 @@ void ProtocolGame::parseMessage(const InputMessagePtr& msg)
             // restore read pos
 
             switch (opcode) {
+                case Proto::GameServerUnlockedSpells: {
+                    const auto count = msg->getU16();
+                    std::vector<uint16_t> spells;
+                    for (uint16_t i = 0; i < count; ++i)
+                        spells.push_back(msg->getU16());
+                    m_localPlayer->setSpells(spells);
+                    g_lua.callGlobalField("g_game", "onUnlockedSpells", spells);
+                    break;
+                }
+                case Proto::GameServerCloseRewardWall:
+                    g_lua.callGlobalField("g_game", "onCloseRewardWall");
+                    break;
+                case Proto::GameServerStop:
+                    g_lua.callGlobalField("g_game", "onServerStop");
+                    break;
+                case Proto::GameServerExivaSuppressed:
+                    g_lua.callGlobalField("g_game", "onExivaSuppressed");
+                    break;
                 case Proto::GameServerLoginOrPendingState:
                     if (g_game.getFeature(Otc::GameLoginPending)) {
                         parsePendingGame(msg);
@@ -901,6 +919,13 @@ void ProtocolGame::parseResourceBalance(const InputMessagePtr& msg) const
         case Otc::RESOURCE_BOUNTY_POINTS:
         case Otc::RESOURCE_SOULSEALS:
             value = msg->getU32();
+            break;
+        case Otc::RESOURCE_NPC_STORAGE_TRADE:
+        case Otc::RESOURCE_WHEEL_POINTS:
+        case Otc::RESOURCE_BOUNTY_REROLL_TOKENS:
+        case Otc::RESOURCE_COSMETIC_TOKENS:
+        case Otc::RESOURCE_ELITE_BOUNTY_POINTS:
+            value = g_game.getClientVersion() >= 1540 ? msg->getU32() : msg->getU64();
             break;
         default:
             value = msg->getU64();
@@ -2879,7 +2904,7 @@ void ProtocolGame::parsePlayerCancelAttack(const InputMessagePtr& msg)
 
 void ProtocolGame::parsePlayerModes(const InputMessagePtr& msg)
 {
-    const auto fightMode = static_cast<Otc::FightModes>(msg->getU8());
+    const auto fightMode = g_game.getClientVersion() >= 1540 ? g_game.getFightMode() : static_cast<Otc::FightModes>(msg->getU8());
     const auto chaseMode = static_cast<Otc::ChaseModes>(msg->getU8());
     const bool safeMode = static_cast<bool>(msg->getU8());
     const auto pvpMode = static_cast<Otc::PVPModes>(g_game.getFeature(Otc::GamePVPMode) ? msg->getU8() : 0);
@@ -6414,7 +6439,15 @@ void ProtocolGame::parseOpenRewardWall(const InputMessagePtr& msg)
     uint32_t timeLeft = 0;
     uint8_t canGetReward = 0;
 
-    if (wasDailyRewardTaken != 0) {// taken (player already took reward?)
+    if (g_game.getClientVersion() >= 1540) {
+        if (wasDailyRewardTaken)
+            errorMessage = msg->getString();
+        canGetReward = msg->getU8();
+        if (canGetReward == 2)
+            timeLeft = msg->getU32();
+        if (canGetReward == 1 || canGetReward == 2)
+            tokens = msg->getU16();
+    } else if (wasDailyRewardTaken != 0) {// taken (player already took reward?)
         errorMessage = msg->getString(); // error message
         const uint8_t token = msg->getU8();
         if (token != 0) {
@@ -7628,7 +7661,7 @@ void ProtocolGame::parseOpenWheelWindow(const InputMessagePtr& msg)
     uint16_t points = msg->getU16();
     uint16_t extraPoints = msg->getU16();
 
-    // Points per slot (37 fixed slots, same as the server, 0 to 36)
+    // Points per slot (36 fixed slots, 0 to 35)
     std::vector<uint16_t> pointInvested;
     pointInvested.reserve(36);
 
@@ -7657,11 +7690,15 @@ void ProtocolGame::parseOpenWheelWindow(const InputMessagePtr& msg)
         msg->getU16(); // getExtraPointsFromHuntingTaskShop
     }
     // Active gems (equipped)
-    std::vector<uint16_t> equipedGems;
-    uint8_t activeGemCount = msg->getU8();
-    for (uint8_t i = 0; i < activeGemCount; ++i) {
-        uint16_t gemIndex = msg->getU16();
-        equipedGems.push_back(gemIndex);
+    const bool vessels = g_game.getClientVersion() >= 1540;
+    std::vector<int32_t> equipedGems;
+    const uint8_t header = msg->getU8();
+    if (vessels) {
+        for (int bit = 7; bit >= 0; --bit)
+            equipedGems.push_back((header & (1 << bit)) ? static_cast<int32_t>(msg->getU16()) : -1);
+    } else {
+        for (int i = 0; i < header; ++i)
+            equipedGems.push_back(msg->getU16());
     }
 
     // Revealed gems (atelier)
@@ -7669,10 +7706,10 @@ void ProtocolGame::parseOpenWheelWindow(const InputMessagePtr& msg)
     uint16_t revealedCount = msg->getU16();
 
     for (uint16_t i = 0; i < revealedCount; ++i) {
-        GemData gem;
+        GemData gem{};
         gem.gemID = msg->getU16();          // Unique gem ID
         gem.locked = msg->getU8();          // Locked/unlocked status
-        gem.gemDomain = msg->getU8();       // Elemental affinity
+        gem.gemDomain = vessels ? 0 : msg->getU8();       // Elemental affinity
         gem.gemType = msg->getU8();         // Quality (Lesser, Regular, Greater, Supreme)
         gem.lesserBonus = msg->getU8();     // First modifier
 
@@ -7702,6 +7739,13 @@ void ProtocolGame::parseOpenWheelWindow(const InputMessagePtr& msg)
         supremeUpgraded[pos] = val;
     }
 
+    // 15.40 ends here. Remaining bytes may contain another opcode.
+    if (vessels) {
+        g_lua.callGlobalField("g_game", "onDestinyWheel", playerId, canView, changeState,
+            vocationId, points, extraPoints, pointInvested, usedPromotionScrolls,
+            equipedGems, atelierGems, basicUpgraded, supremeUpgraded, 0);
+        return;
+    }
     // Additional field (since Canary 15.10+)
     if (g_game.getProtocolVersion() >= 1510 && msg->getUnreadSize() >= 1) {
         msg->getU8(); // earnedFromAchievements
@@ -7739,15 +7783,30 @@ void ProtocolGame::parseOpenWheelWindow(const InputMessagePtr& msg)
 void ProtocolGame::parseWheelSpellAugments(const InputMessagePtr& msg)
 {
     const uint16_t count = msg->getU16();
+    std::vector<std::tuple<uint16_t, uint8_t, int32_t>> changes;
     for (uint16_t i = 0; i < count; ++i) {
-        msg->getU16(); // spellId
-        msg->getU8();  // unknown byte
-        msg->getU32(); // stage / modifier flag
+        const auto id = msg->getU16();
+        const auto kind = msg->getU8();
+        changes.emplace_back(id, kind, static_cast<int32_t>(msg->getU32()));
     }
+    g_lua.callGlobalField("g_game", "onSpellDataModification", changes);
 }
 
 void ProtocolGame::parseGemAtelierGemRevealed(const InputMessagePtr& msg)
 {
+    if (g_game.getClientVersion() >= 1540) {
+        const auto kind = msg->getU8();
+        if (kind == 0) {
+            g_lua.callGlobalField("g_game", "onGemAtelierGemRevealed", msg->getU16());
+        } else if (kind == 1) {
+            const auto quality = msg->getU8();
+            std::vector<uint8_t> mods;
+            for (int i = 0; i <= quality && i < 3; ++i)
+                mods.push_back(msg->getU8());
+            g_lua.callGlobalField("g_game", "onGemAtelierMods", quality, mods);
+        }
+        return;
+    }
     // Sent right before the refreshed wheel data (0x5F) when a gem is revealed. Left unparsed,
     // the unknown-opcode fallback skipped the rest of the message and that refresh with it.
     const uint16_t gemIndex = msg->getU16(); // position in the revealed gem list

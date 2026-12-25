@@ -14,7 +14,7 @@ on:
       - "tools/ci/**"
       - ".github/workflows/build-windows.yml"
   push:
-    branches: [main, "15.33", "ci/**"]
+    branches: [main, "15.33", "1540", "ci/**"]
     paths:
       - "src/**"
       - "cmake/**"

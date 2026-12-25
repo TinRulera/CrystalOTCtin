@@ -684,7 +684,8 @@ void ProtocolGame::sendChangeFightModes(const Otc::FightModes fightMode, const O
         msg->addU8(chaseMode);
         msg->addU8(safeFight);
         msg->addU8(pvpMode);
-        msg->addU8(0); // junk tail byte for Cipsoft-client wire parity; server never reads it
+        if (g_game.getClientVersion() < 1540)
+            msg->addU8(0);
     } else if (g_game.getClientVersion() >= 1525) {
         msg->addU8(chaseMode);
         msg->addU8(safeFight);
@@ -1023,15 +1024,18 @@ void ProtocolGame::sendRuleViolation(const std::string_view target, const uint8_
     send(msg);
 }
 
-void ProtocolGame::sendWheelGemAction(uint8_t actionType, uint8_t param, uint8_t pos)
+void ProtocolGame::sendWheelGemAction(uint8_t actionType, uint16_t param, uint8_t pos)
 {
     const auto& msg = std::make_shared<OutputMessage>();
     msg->addU8(Proto::ClientWheelGemAction); // 0xE7
     msg->addU8(actionType);
-    msg->addU8(param);
+    const bool modern = g_game.getClientVersion() >= 1540;
+    if (modern && (actionType == 0 || actionType == 2 || actionType == 3 || actionType == 5))
+        msg->addU16(param);
+    else
+        msg->addU8(static_cast<uint8_t>(param));
 
-    // Only "ImproveGrade" (actionType == 4) sends the extra byte
-    if (actionType == 4)
+    if (actionType == 4 || (modern && (actionType == 2 || actionType == 5)))
         msg->addU8(pos);
 
     send(msg);
@@ -1315,6 +1319,11 @@ void ProtocolGame::sendBuyStoreOffer(const uint32_t offerId, const uint8_t actio
     const auto& msg = std::make_shared<OutputMessage>();
     msg->addU8(Proto::ClientBuyStoreOffer);
     msg->addU32(offerId);
+    if (g_game.getClientVersion() >= 1540) {
+        if (action == 5 || action > 6)
+            return;
+        msg->addU8(0); // Existing store UI only authorizes the normal currency.
+    }
     msg->addU8(action);
     if (action > 0 && action < 6) {
         msg->addString(name);
@@ -1790,7 +1799,7 @@ void ProtocolGame::sendOpenWheelOfDestiny(uint32_t playerId)
     send(msg);
 }
 
-void ProtocolGame::sendApplyWheelOfDestiny(const std::vector<uint16_t>& wheelPointsVec, const std::vector<uint16_t>& activeGemsVec)
+void ProtocolGame::sendApplyWheelOfDestiny(const std::vector<uint16_t>& wheelPointsVec, const std::vector<int32_t>& activeGemsVec)
 {
     const auto& msg = std::make_shared<OutputMessage>();
     msg->addU8(Proto::ClientSaveWheel);
@@ -1798,6 +1807,24 @@ void ProtocolGame::sendApplyWheelOfDestiny(const std::vector<uint16_t>& wheelPoi
         msg->addU16(points);
     }
 
+    if (g_game.getClientVersion() >= 1540) {
+        if (wheelPointsVec.size() != 36 || activeGemsVec.size() != 8)
+            return;
+        uint8_t mask = 0;
+        for (size_t i = 0; i < 8; ++i) {
+            if (activeGemsVec[i] < -1 || activeGemsVec[i] > UINT16_MAX)
+                return;
+            if (activeGemsVec[i] >= 0)
+                mask |= 0x80 >> i;
+        }
+        msg->addU8(mask);
+        for (const auto id : activeGemsVec) {
+            if (id >= 0)
+                msg->addU16(static_cast<uint16_t>(id));
+        }
+        send(msg);
+        return;
+    }
     for (const uint16_t gem : activeGemsVec) {
         if (gem > 0) {
             msg->addU8(1);
