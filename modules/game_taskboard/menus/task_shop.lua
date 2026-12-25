@@ -174,6 +174,11 @@ function TaskShop:applyPrice(card, data)
 
 	if coinIcon then
 		coinIcon:setImageSource("/modules/game_taskboard/images/preyhuntingtask-tokens")
+        if g_game.getClientVersion() >= 1540 and data.offerType >= 5 then
+            coinIcon:setImageColor("#9deaff")
+            local balance = g_game.getLocalPlayer():getResourceBalance(ResourceTypes.ELITE_BOUNTY_POINTS)
+            pricePanel:setTooltip(tr("Elite Bounty Points available: %d", balance))
+        end
 	end
 
 	local priceLabel = pricePanel:getChildById("priceLabel")

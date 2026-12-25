@@ -396,8 +396,27 @@ void ProtocolGame::parseMessage(const InputMessagePtr& msg)
                     parseCreaturesMark(msg);
                     break;
                 case Proto::GameServerPlayerHelpers:
-                    parsePlayerHelpers(msg);
+                    if (g_game.getClientVersion() >= 1540)
+                        parseDepot1540(msg, false);
+                    else
+                        parsePlayerHelpers(msg);
                     break;
+                case Proto::GameServerDepotDetail:
+                    parseDepot1540(msg, true);
+                    break;
+                case Proto::GameServerDepotClose:
+                    g_lua.callGlobalField("g_game", "onDepotSearchClose");
+                    break;
+                case Proto::GameServerCreaturePodium:
+                    parsePodium1540(msg);
+                    break;
+                case Proto::GameServerTextForReport: {
+                    const auto id = msg->getU32();
+                    const auto text = msg->getString();
+                    const auto author = msg->getString();
+                    g_lua.callGlobalField("g_game", "onTextForReport", id, text, author);
+                    break;
+                }
                 case Proto::GameServerCreatureType:
                     parseCreatureType(msg);
                     break;
@@ -468,7 +487,10 @@ void ProtocolGame::parseMessage(const InputMessagePtr& msg)
                     parseOpenPrivateChannel(msg);
                     break;
                 case Proto::GameServerRuleViolationChannel:
-                    parseRuleViolationChannel(msg);
+                    if (g_game.getClientVersion() >= 1540)
+                        g_lua.callGlobalField("g_game", "onEditGuildMessage", msg->getString());
+                    else
+                        parseRuleViolationChannel(msg);
                     break;
                 case Proto::GameServerRuleViolationRemove:
                     if (g_game.getClientVersion() >= 1200) {
@@ -478,7 +500,10 @@ void ProtocolGame::parseMessage(const InputMessagePtr& msg)
                     }
                     break;
                 case Proto::GameServerRuleViolationCancel:
-                    parseRuleViolationCancel(msg);
+                    if (g_game.getClientVersion() >= 1540)
+                        parseMemorial1540(msg);
+                    else
+                        parseRuleViolationCancel(msg);
                     break;
                 case Proto::GameServerRuleViolationLock:
                     if (g_game.getClientVersion() >= 1310) {
@@ -4871,6 +4896,7 @@ namespace
             { "description", item.description },
             { "price", std::to_string(item.price) },
             { "bought", std::to_string(item.bought) },
+            { "status", std::to_string(item.bought ? 4 : item.status) },
             { "lookType", std::to_string(item.lookType) },
             { "lookAddons", std::to_string(item.lookAddons) },
             { "itemId", std::to_string(item.itemId) },
@@ -5126,11 +5152,14 @@ void ProtocolGame::parseTaskBoardShopData(const InputMessagePtr& msg)
             item.title = item.offerType == 5 ? "Elite promotion" : item.offerType == 6 ? "Weekly talisman" : "Reroll limit";
             item.description = "Cost in Elite Bounty Points";
             item.price = msg->getU32();
-            item.bought = msg->getU8() == Otc::TASK_BOARD_SHOP_STATUS_BOUGHT;
+            item.status = msg->getU8();
+            item.bought = item.status == Otc::TASK_BOARD_SHOP_STATUS_BOUGHT;
+            item.nextCost = item.price;
         } else if (offerType == Otc::TASK_BOARD_SHOP_OFFER_BONUS_PROMOTION) {
             const uint16_t purchasedDisplayValue = msg->getU16();
             item.nextCost = msg->getU32();
             const uint8_t status = msg->getU8();
+            item.status = status;
 
             item.price = item.nextCost;
             item.currentPurchases = purchasedDisplayValue > 0 ? purchasedDisplayValue - 1 : 0;
@@ -5152,6 +5181,7 @@ void ProtocolGame::parseTaskBoardShopData(const InputMessagePtr& msg)
 
             item.price = msg->getU32();
             const uint8_t status = msg->getU8();
+            item.status = status;
 
             if (offerType == Otc::TASK_BOARD_SHOP_OFFER_OUTFIT) {
                 item.lookType = looktypeOrItemId;
@@ -7992,4 +8022,84 @@ PaperdollPtr ProtocolGame::getPaperdoll(const InputMessagePtr& msg) const {
         paperdoll->setShader(shader);
 
     return paperdoll;
+}
+
+void ProtocolGame::parseDepot1540(const InputMessagePtr& msg, bool detail)
+{
+    const auto tierOf = [&msg](uint16_t id) -> uint8_t {
+        const auto type = g_things.getThingType(id, ThingCategoryItem);
+        return type && type->getClassification() > 0 ? msg->getU8() : 0;
+    };
+    if (!detail) {
+        std::vector<std::vector<uint16_t>> results;
+        const int count = msg->getU16();
+        for (int i = 0; i < count; ++i) {
+            const auto id = msg->getU16();
+            results.push_back({id, tierOf(id), msg->getU16()});
+        }
+        g_lua.callGlobalField("g_game", "onDepotSearchItems", results);
+        return;
+    }
+    const auto id = msg->getU16();
+    const auto tier = tierOf(id);
+    const auto readList = [this, &msg]() {
+        std::vector<ItemPtr> list;
+        const int count = msg->getU8();
+        for (int i = 0; i < count; ++i)
+            list.push_back(getItem(msg));
+        return list;
+    };
+    const auto depot = msg->getU32();
+    const auto depotItems = readList();
+    const auto inbox = msg->getU32();
+    const auto inboxItems = readList();
+    std::vector<std::vector<uint32_t>> stash;
+    const int count = msg->getU8();
+    for (int i = 0; i < count; ++i)
+        stash.push_back({msg->getU16(), msg->getU32()});
+    g_lua.callGlobalField("g_game", "onDepotSearchDetail", id, tier, depot, depotItems, inbox, inboxItems, stash);
+}
+
+void ProtocolGame::parseMemorial1540(const InputMessagePtr& msg)
+{
+    const auto owners = [&msg]() {
+        std::vector<std::vector<std::string>> tiers(3);
+        for (auto& tier : tiers) {
+            const int count = msg->getU16();
+            for (int i = 0; i < count; ++i)
+                tier.push_back(msg->getString());
+        }
+        return tiers;
+    };
+    std::vector<uint32_t> gold(3);
+    for (auto& value : gold)
+        value = msg->getU32();
+    const auto golden = owners();
+    std::vector<uint16_t> tokens(6);
+    for (auto& value : tokens)
+        value = msg->getU16();
+    const auto royal = owners();
+    g_lua.callGlobalField("g_game", "onOutfitMemorial", gold, golden, tokens, royal);
+}
+
+void ProtocolGame::parsePodium1540(const InputMessagePtr& msg)
+{
+    const auto current = getOutfit(msg, false);
+    const auto chosen = msg->getU16();
+    const bool boss = msg->getU8() != 0;
+    const int count = msg->getU16();
+    std::vector<std::tuple<uint16_t, std::string, Outfit>> choices;
+    for (int i = 0; i < count; ++i) {
+        const auto race = msg->getU16();
+        const auto name = boss ? msg->getString() : std::string{};
+        choices.emplace_back(race, name, boss ? getOutfit(msg, false) : Outfit{});
+    }
+    const auto pos = getPosition(msg);
+    const auto id = msg->getU16();
+    const auto stack = msg->getU8();
+    const bool visible = msg->getU8() != 0;
+    const bool showCreature = msg->getU8() != 0;
+    const auto direction = msg->getU8();
+    g_lua.callGlobalField("g_game", "onConfigureCreaturePodium", current, chosen, boss, choices,
+                          pos, id, stack, visible, showCreature, direction);
 }

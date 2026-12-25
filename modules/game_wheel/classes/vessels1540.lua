@@ -5,7 +5,7 @@ local quality = {0, 1, 2, 0, 2, 1, 2, 2}
 local names = {"Lesser", "Regular", "Greater"}
 local nodes = {5, 7, 10, 15, 22, 27, 30, 32}
 local mastery = {[9] = 1, [17] = 2, [20] = 3, [28] = 4}
-local original = {}
+local original, clips = {}, {}
 
 function V.enabled()
     return g_game.getClientVersion() >= 1540
@@ -17,6 +17,13 @@ function V.configure()
         local bonus = WheelBonus[i - 1]
         original[i] = original[i] or bonus.conviction
         bonus.conviction = V.enabled() and perk or original[i]
+        for vocation, icons in pairs(WheelIcons or {}) do
+            clips[vocation] = clips[vocation] or {}
+            local icon = icons[i]
+            clips[vocation][i] = clips[vocation][i] or icon.iconRect
+            local x = perk == "lifeleech" and 180 or perk == "manaleech" and 150 or 1110 + (bonus.domain-1)*30
+            icon.iconRect = V.enabled() and (x .. " 0 30 30") or clips[vocation][i]
+        end
     end
 end
 
@@ -231,4 +238,26 @@ function V.decode(compressed)
     end
     return {maxPoints=math.max(used, WheelOfDestiny.points or 0), usedPoints=used,
             pointInvested=points, equipedGems=slots}
+end
+
+function V.summary(panel)
+    local strip = panel.vesselStrip
+    strip:show()
+    panel.tabContent:setMarginTop(46)
+    local count = V.unlocked()
+    panel.vesselTitle:setText(tr("Gem Vessels (%d/8)", count))
+    for i, tier in ipairs(quality) do
+        local tile = strip:getChildByIndex(i) or g_ui.createWidget("WheelVessel1540", strip)
+        local gem = GemAtelier.getGemDataById(WheelOfDestiny.equipedGems[i])
+        tile:setImageSource("/images/game/wheel/backdrop_skillwheel_socket_" .. (i <= count and "active" or "inactive"))
+        tile:setText(gem and "" or names[tier+1]:sub(1,1))
+        tile:setColor(i <= count and "#edcc83" or "#777777")
+        tile.stone:setVisible(gem ~= nil)
+        if gem then tile.stone:setImageClip(((WheelOfDestiny.vocationId-1)*384 + tier*32) .. " 0 32 32") end
+        tile:setTooltip(names[tier+1] .. (i > count and " - locked" or gem and (" #" .. gem.gemID) or " - empty"))
+        tile.onClick = function()
+            loadMenu("gemMenu")
+            if gem then GemAtelier.redirectToGem(gem) end
+        end
+    end
 end

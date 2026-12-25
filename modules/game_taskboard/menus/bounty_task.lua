@@ -991,7 +991,11 @@ local function applyBountyTalismanRow(talismanId, data, labelWidget, upgradeButt
 	local can = data.canUpgrade == true
 
 	if labelWidget then
-		labelWidget:setText(string.format("%.1f", getTalismanBonus(talismanId, level)))
+		if g_game.getClientVersion() >= 1540 then
+            labelWidget:setText(string.format("%.2f", level / 100))
+        else
+            labelWidget:setText(string.format("%.1f", getTalismanBonus(talismanId, level)))
+        end
 	end
 
 	if bountyPointsPanel then
@@ -1004,6 +1008,12 @@ local function applyBountyTalismanRow(talismanId, data, labelWidget, upgradeButt
 
 	if upgradeButton then
 		upgradeButton:setEnabled(can)
+        if g_game.getClientVersion() >= 1540 then
+            local nextValue = data.nextValue or 0
+            upgradeButton:setText(nextValue > 0 and tr("Upgrade to %.2f %%", nextValue / 100) or tr("Maximum"))
+            upgradeButton:setEnabled(can and nextValue > 0)
+            return
+        end
 
 		if can then
 			local nextTier = getTalismanBonus(talismanId, level + 1)
@@ -1192,6 +1202,7 @@ function onEngineBountyTaskData(header, monsters, talismans)
 	for _, t in ipairs(talismans or {}) do
 		talismanData[#talismanData + 1] = {
 			talismaLevel = t.currentValue,
+            nextValue = t.nextValue,
 			upgradePrice = t.upgradeCost,
 			-- the module expects a boolean, the engine gives 0/1
 			canUpgrade = t.isActiveUpgrade == 1

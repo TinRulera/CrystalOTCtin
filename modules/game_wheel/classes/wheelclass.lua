@@ -937,7 +937,7 @@ end
 
 function WheelOfDestiny.onDestinyWheel(playerId, canView, changeState, vocationId, points, scrollPoints, pointInvested, usedPromotionScrolls, equipedGems, atelierGems, basicUpgraded, supremeUpgraded, earnedFromAchievements)
     Vessels1540.configure()
-    if Vessels1540.enabled() and canView ~= 0 then
+    if Vessels1540.enabled() and canView ~= 0 and vocationId >= 1 and vocationId <= 5 then
         WheelOfDestiny.atelierGems = atelierGems or {}
         WheelOfDestiny.points = points
         if not WheelOfDestiny.presetsReady then
@@ -1691,7 +1691,10 @@ function WheelOfDestiny.configureConvictionPerk()
 end
 
 function WheelOfDestiny.configureVessels()
-    if Vessels1540.enabled() then WheelOfDestiny.equipedGemBonuses = Vessels1540.bonuses() end
+    if Vessels1540.enabled() then
+        WheelOfDestiny.equipedGemBonuses = Vessels1540.bonuses()
+        Vessels1540.summary(wheelOfDestinyWindow.vessels)
+    end
 	local container = wheelOfDestinyWindow.vessels.tabContent
 	local scrollBar = wheelOfDestinyWindow.vessels.tabContentScroll
 
@@ -1717,7 +1720,7 @@ function WheelOfDestiny.configureVessels()
 			local value = tostring(data.value)
 
 			if not value:match("[+-I]") then
-				if data.value and tonumber(data.value) < 15 then
+				if tonumber(data.value) and tonumber(data.value) < 15 then
 					widget.value:setText("+" .. value .. "%")
 				else
 					widget.value:setText("+" .. value)
@@ -2349,7 +2352,7 @@ function WheelOfDestiny.create(playerId, canView, changeState, vocationId, point
 	end
 
 	local function incrementBonusCount(bonus, bonusType)
-		if type(bonus) ~= "number" or bonus <= 0 then
+		if type(bonus) ~= "number" or bonus < 0 or (bonus == 0 and not Vessels1540.enabled()) then
 			return
 		end
 
@@ -2369,8 +2372,8 @@ function WheelOfDestiny.create(playerId, canView, changeState, vocationId, point
 		dumpCounts("basicModCount", WheelOfDestiny.basicModCount)
 		dumpCounts("supremeModCount", WheelOfDestiny.supremeModCount)
 		incrementBonusCount(info.lesserBonus, WheelOfDestiny.basicModCount)
-		incrementBonusCount(info.regularBonus, WheelOfDestiny.basicModCount)
-		incrementBonusCount(info.supremeBonus, WheelOfDestiny.supremeModCount)
+		if info.gemType >= 1 then incrementBonusCount(info.regularBonus, WheelOfDestiny.basicModCount) end
+        if info.gemType >= 2 then incrementBonusCount(info.supremeBonus, WheelOfDestiny.supremeModCount) end
 	end
 
 	local totalPoints = WheelOfDestiny.points + (WheelOfDestiny.extraGemPoints + WheelOfDestiny.scrollPoints)

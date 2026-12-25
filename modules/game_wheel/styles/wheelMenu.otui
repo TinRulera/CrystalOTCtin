@@ -1,3 +1,17 @@
+WheelVessel1540 < UIWidget
+  size: 22 22
+  image-source: /images/game/wheel/backdrop_skillwheel_socket_inactive
+  text-align: center
+  font: verdana-11px-monochrome
+  UIWidget
+    id: stone
+    size: 20 20
+    anchors.centerIn: parent
+    image-source: /images/game/wheel/icons-gematelier-gemvariants
+    image-clip: 0 0 32 32
+    phantom: true
+    visible: false
+
 PerksPanel < Panel
   size: 200 16
   Label
@@ -920,11 +934,23 @@ Panel
     image-border: 30
 
     Label
+      id: vesselTitle
       anchors.horizontalCenter: parent.horizontalCenter
       anchors.top: parent.top
       !text: tr('Vessels')
       color: #909090
       margin-top: 2
+
+    Panel
+      id: vesselStrip
+      anchors.top: parent.top
+      anchors.horizontalCenter: parent.horizontalCenter
+      margin-top: 20
+      size: 192 22
+      visible: false
+      layout:
+        type: horizontalBox
+        spacing: 2
 
     ScrollablePanel
       id: tabContent

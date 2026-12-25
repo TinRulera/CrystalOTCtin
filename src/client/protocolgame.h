@@ -229,6 +229,9 @@ private:
     void parsePvpSituations(const InputMessagePtr& msg);
     void parsePreset(const InputMessagePtr& msg);
     void parseCreatureType(const InputMessagePtr& msg);
+    void parseDepot1540(const InputMessagePtr& msg, bool detail);
+    void parseMemorial1540(const InputMessagePtr& msg);
+    void parsePodium1540(const InputMessagePtr& msg);
     void parsePlayerHelpers(const InputMessagePtr& msg) const;
     void parseMessage(const InputMessagePtr& msg);
     void parseBugReport(const InputMessagePtr& msg);

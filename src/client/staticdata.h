@@ -182,6 +182,7 @@ struct TaskBoardWeeklyItemData
 
 struct TaskBoardShopItemData
 {
+    uint8_t status{ 0 };
     uint8_t id{ 0 };
     uint8_t offerType{ 0 };
     std::string title;
